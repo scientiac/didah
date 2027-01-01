@@ -8,7 +8,7 @@ plugins {
 
 val appVersionName: String =
   (project.findProperty("versionName") as String?)?.removePrefix("v")?.takeIf { it.isNotBlank() }
-    ?: "1.0.1"
+    ?: "1.0.2"
 
 fun computeBaseVersionCode(version: String): Int {
   val parts = version.substringBefore('-').split('.').mapNotNull { it.toIntOrNull() }
