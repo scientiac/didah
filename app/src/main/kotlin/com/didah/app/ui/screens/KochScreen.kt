@@ -10,12 +10,15 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,14 +27,19 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -86,6 +94,8 @@ fun KochScreen(
   val unlocked = viewModel.unlockedChars(prefs.kochLevel)
   val goalSeconds = prefs.goalMinutes * 60
   val dailyProgress = (prefs.todaySeconds.toFloat() / goalSeconds.coerceAtLeast(1)).coerceIn(0f, 1f)
+  val mins = prefs.todaySeconds / 60
+  val secs = prefs.todaySeconds % 60
   val playScale by animateFloatAsState(
     targetValue = if (isToneActive) 1.08f else 1f,
     animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -112,7 +122,7 @@ fun KochScreen(
   )
 
   val ringStroke = remember(density) {
-    Stroke(width = with(density) { 4.dp.toPx() }, cap = StrokeCap.Round)
+    Stroke(width = with(density) { 5.5.dp.toPx() }, cap = StrokeCap.Round)
   }
   val barStroke = remember(density) {
     Stroke(width = with(density) { 5.dp.toPx() }, cap = StrokeCap.Round)
@@ -126,66 +136,7 @@ fun KochScreen(
   ) {
     Spacer(Modifier.height(10.dp))
 
-    // Top status strip: Level | WPM | Daily Goal Ring
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-      Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.primaryContainer,
-      ) {
-        Text(
-          text = "${prefs.kochLevel} / ${MorseAlphabet.KOCH_SEQUENCE.size}",
-          style = MaterialTheme.typography.labelLarge.copy(
-            fontWeight = FontWeight.Bold,
-            fontFeatureSettings = "tnum",
-          ),
-          color = MaterialTheme.colorScheme.onPrimaryContainer,
-          modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-        )
-      }
-
-      Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-      ) {
-        Text(
-          text = "${prefs.charWpm} / ${prefs.spaceWpm} WPM",
-          style = MaterialTheme.typography.labelLarge.copy(
-            fontWeight = FontWeight.SemiBold,
-            fontFeatureSettings = "tnum",
-          ),
-          color = MaterialTheme.colorScheme.onSurface,
-          modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-        )
-      }
-
-      Box(contentAlignment = Alignment.Center, modifier = Modifier.size(46.dp)) {
-        CircularWavyProgressIndicator(
-          progress = { dailyProgress },
-          modifier = Modifier.fillMaxSize(),
-          color = MaterialTheme.colorScheme.primary,
-          trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-          stroke = ringStroke,
-          trackStroke = ringStroke,
-        )
-        val mins = prefs.todaySeconds / 60
-        Text(
-          text = "${mins}m",
-          style = MaterialTheme.typography.labelSmall.copy(
-            fontWeight = FontWeight.Black,
-            fontFeatureSettings = "tnum",
-          ),
-          color = MaterialTheme.colorScheme.onSurface,
-        )
-      }
-    }
-
-    Spacer(Modifier.height(12.dp))
-
-    // Expressive Accuracy Card with bold wavy progress bar
+    // 1. VERY TOP — Expressive Accuracy / Progress Tracker Card
     Surface(
       modifier = Modifier.fillMaxWidth(),
       shape = RoundedCornerShape(26.dp),
@@ -284,159 +235,415 @@ fun KochScreen(
       }
     }
 
-    Spacer(Modifier.height(12.dp))
-
-    // Unlocked Koch quick-hear chip strip (safe against rapid tapping!)
-    LazyRow(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-      contentPadding = PaddingValues(horizontal = 2.dp),
-    ) {
-      items(unlocked, key = { it }) { ch ->
-        val isNewest = ch == unlocked.last()
-        Surface(
-          shape = RoundedCornerShape(14.dp),
-          color = if (isNewest) {
-            MaterialTheme.colorScheme.tertiaryContainer
-          } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-          },
-          onClick = {
-            if (prefs.hapticsEnabled) Haptics.click(context)
-            viewModel.previewChar(ch)
-          },
-          modifier = Modifier.height(40.dp),
-        ) {
-          Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 14.dp),
-          ) {
-            Text(
-              text = ch.toString(),
-              style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-              color = if (isNewest) {
-                MaterialTheme.colorScheme.onTertiaryContainer
-              } else {
-                MaterialTheme.colorScheme.onSurface
-              },
-            )
-          }
-        }
-      }
-    }
-
-    // Flexible upper area holds the signal feedback stage cleanly above the thumb zone
+    // 2. MIDDLE SPACE — Bento dashboard for daily time, streak, Koch level, WPM, tone, & unlocked chips
     Box(
       modifier = Modifier
         .fillMaxWidth()
         .weight(1f),
       contentAlignment = Alignment.Center,
     ) {
-      Surface(
+      Column(
         modifier = Modifier
           .fillMaxWidth()
-          .height(152.dp),
-        shape = RoundedCornerShape(36.dp),
-        color = feedbackContainer,
+          .verticalScroll(rememberScrollState())
+          .padding(vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
       ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-          // Revealed char + pure · – glyph only
-          Column(
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          // Left hero tile: Daily Time Ring + Goal + Streak
+          Surface(
             modifier = Modifier
-              .align(Alignment.CenterStart)
-              .padding(start = 26.dp),
-            verticalArrangement = Arrangement.Center,
+              .weight(0.95f)
+              .fillMaxHeight(),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
           ) {
-            val revealed = state.revealedChar
-            if (revealed != null) {
-              Text(
-                text = revealed.toString(),
-                style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Black),
-                color = feedbackContent,
-              )
-              if (prefs.showHints) {
-                val code = MorseAlphabet.codeOf(revealed)
+            Column(
+              modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.Center,
+            ) {
+              Box(contentAlignment = Alignment.Center, modifier = Modifier.size(80.dp)) {
+                CircularWavyProgressIndicator(
+                  progress = { dailyProgress },
+                  modifier = Modifier.fillMaxSize(),
+                  color = MaterialTheme.colorScheme.primary,
+                  trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                  stroke = ringStroke,
+                  trackStroke = ringStroke,
+                )
                 Text(
-                  text = MorseAlphabet.toVisual(code),
-                  style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = FontFamily.Monospace,
-                    letterSpacing = 3.sp,
+                  text = "%d:%02d".format(mins, secs),
+                  style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Black,
+                    fontFeatureSettings = "tnum",
                   ),
-                  color = feedbackContent.copy(alpha = 0.85f),
+                  color = MaterialTheme.colorScheme.onSurface,
                 )
               }
-            } else if (state.prompt.isNotEmpty()) {
+
+              Spacer(Modifier.height(10.dp))
+
               Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
               ) {
-                state.prompt.indices.forEach { i ->
-                  val done = i < state.typed.length
-                  val active = i == state.activePromptIndex
-                  val dotSize by animateDpAsState(
-                    targetValue = if (active) 24.dp else 14.dp,
-                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-                    label = "dotSize",
-                  )
-                  Surface(
-                    modifier = Modifier.size(dotSize),
-                    shape = CircleShape,
-                    color = when {
-                      done -> MaterialTheme.colorScheme.primary
-                      active -> MaterialTheme.colorScheme.tertiary
-                      else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
-                    },
-                  ) {}
+                Text(
+                  text = "/ ${prefs.goalMinutes}m",
+                  style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum",
+                  ),
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Surface(
+                  shape = CircleShape,
+                  color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                  Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Rounded.LocalFireDepartment,
+                      contentDescription = "Streak",
+                      tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                      modifier = Modifier.size(13.dp),
+                    )
+                    Text(
+                      text = "${prefs.streakDays}",
+                      style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Black,
+                        fontFeatureSettings = "tnum",
+                      ),
+                      color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                  }
                 }
               }
-            } else {
-              Icon(
-                imageVector = Icons.Rounded.GraphicEq,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                modifier = Modifier.size(48.dp),
-              )
             }
           }
 
-          // Expressive Play / Replay Button
-          FilledTonalIconButton(
-            onClick = {
-              if (prefs.hapticsEnabled) Haptics.click(context)
-              viewModel.startOrReplayPrompt()
-            },
+          // Right stacked metric tiles: Koch Level & Speed / Tone / Group
+          Column(
             modifier = Modifier
-              .align(Alignment.CenterEnd)
-              .padding(end = 22.dp)
-              .size(98.dp)
-              .scale(playScale),
-            shape = if (isToneActive) RoundedCornerShape(30.dp) else CircleShape,
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-              containerColor = if (isToneActive) {
-                MaterialTheme.colorScheme.primary
-              } else {
-                MaterialTheme.colorScheme.primaryContainer
-              },
-              contentColor = if (isToneActive) {
-                MaterialTheme.colorScheme.onPrimary
-              } else {
-                MaterialTheme.colorScheme.onPrimaryContainer
-              },
-            ),
+              .weight(1.05f)
+              .fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            Icon(
-              imageVector = if (state.prompt.isEmpty() || !isPlaying) {
-                if (state.prompt.isEmpty()) Icons.Rounded.PlayArrow else Icons.Rounded.Replay
+            // Koch Level tile
+            Surface(
+              modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+              shape = RoundedCornerShape(24.dp),
+              color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+              Row(
+                modifier = Modifier
+                  .fillMaxSize()
+                  .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Column(verticalArrangement = Arrangement.Center) {
+                  Text(
+                    text = "LEVEL",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                      fontWeight = FontWeight.Bold,
+                      letterSpacing = 1.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
+                  )
+                  Spacer(Modifier.height(2.dp))
+                  Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                      text = "${prefs.kochLevel}",
+                      style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.Black,
+                        fontFeatureSettings = "tnum",
+                      ),
+                      color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Text(
+                      text = " / ${MorseAlphabet.KOCH_SEQUENCE.size}",
+                      style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                      ),
+                      color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
+                      modifier = Modifier.padding(bottom = 3.dp),
+                    )
+                  }
+                }
+
+                Surface(
+                  shape = RoundedCornerShape(14.dp),
+                  color = MaterialTheme.colorScheme.tertiaryContainer,
+                  modifier = Modifier.size(38.dp),
+                ) {
+                  Box(contentAlignment = Alignment.Center) {
+                    Text(
+                      text = unlocked.last().toString(),
+                      style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Black,
+                      ),
+                      color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    )
+                  }
+                }
+              }
+            }
+
+            // Speed / Tone / Group tile
+            Surface(
+              modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+              shape = RoundedCornerShape(24.dp),
+              color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+              Column(
+                modifier = Modifier
+                  .fillMaxSize()
+                  .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.Center,
+              ) {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.Speed,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(14.dp),
+                  )
+                  Text(
+                    text = "WPM",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                      fontWeight = FontWeight.Bold,
+                      letterSpacing = 1.sp,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+                Spacer(Modifier.height(1.dp))
+                Text(
+                  text = "${prefs.charWpm} / ${prefs.spaceWpm}",
+                  style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Black,
+                    fontFeatureSettings = "tnum",
+                  ),
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                  ) {
+                    Row(
+                      modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                      Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(11.dp),
+                      )
+                      Text(
+                        text = "${prefs.toneHz} Hz",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                          fontWeight = FontWeight.SemiBold,
+                          fontFeatureSettings = "tnum",
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
+                    }
+                  }
+                  Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                  ) {
+                    Text(
+                      text = "×${prefs.groupSize}",
+                      style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                      ),
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                    )
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Unlocked Koch quick-hear chip strip
+        LazyRow(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+          contentPadding = PaddingValues(horizontal = 2.dp),
+        ) {
+          items(unlocked, key = { it }) { ch ->
+            val isNewest = ch == unlocked.last()
+            Surface(
+              shape = RoundedCornerShape(14.dp),
+              color = if (isNewest) {
+                MaterialTheme.colorScheme.tertiaryContainer
               } else {
-                Icons.Rounded.GraphicEq
+                MaterialTheme.colorScheme.surfaceContainerHigh
               },
-              contentDescription = "Play",
-              modifier = Modifier.size(48.dp),
-            )
+              onClick = {
+                if (prefs.hapticsEnabled) Haptics.click(context)
+                viewModel.previewChar(ch)
+              },
+              modifier = Modifier.height(38.dp),
+            ) {
+              Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.padding(horizontal = 13.dp),
+              ) {
+                Text(
+                  text = ch.toString(),
+                  style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                  color = if (isNewest) {
+                    MaterialTheme.colorScheme.onTertiaryContainer
+                  } else {
+                    MaterialTheme.colorScheme.onSurface
+                  },
+                )
+              }
+            }
           }
         }
       }
     }
+
+    // 3. BOTTOM (ABOVE SELECTIONS) — Signal Feedback & Play/Replay Block
+    Surface(
+      modifier = Modifier
+        .fillMaxWidth()
+        .height(132.dp),
+      shape = RoundedCornerShape(34.dp),
+      color = feedbackContainer,
+    ) {
+      Box(modifier = Modifier.fillMaxSize()) {
+        // Revealed char + pure · – glyph only
+        Column(
+          modifier = Modifier
+            .align(Alignment.CenterStart)
+            .padding(start = 24.dp),
+          verticalArrangement = Arrangement.Center,
+        ) {
+          val revealed = state.revealedChar
+          if (revealed != null) {
+            Text(
+              text = revealed.toString(),
+              style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Black),
+              color = feedbackContent,
+            )
+            if (prefs.showHints) {
+              val code = MorseAlphabet.codeOf(revealed)
+              Text(
+                text = MorseAlphabet.toVisual(code),
+                style = MaterialTheme.typography.titleLarge.copy(
+                  fontFamily = FontFamily.Monospace,
+                  letterSpacing = 3.sp,
+                ),
+                color = feedbackContent.copy(alpha = 0.85f),
+              )
+            }
+          } else if (state.prompt.isNotEmpty()) {
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              state.prompt.indices.forEach { i ->
+                val done = i < state.typed.length
+                val active = i == state.activePromptIndex
+                val dotSize by animateDpAsState(
+                  targetValue = if (active) 24.dp else 14.dp,
+                  animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                  label = "dotSize",
+                )
+                Surface(
+                  modifier = Modifier.size(dotSize),
+                  shape = CircleShape,
+                  color = when {
+                    done -> MaterialTheme.colorScheme.primary
+                    active -> MaterialTheme.colorScheme.tertiary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                  },
+                ) {}
+              }
+            }
+          } else {
+            Icon(
+              imageVector = Icons.Rounded.GraphicEq,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+              modifier = Modifier.size(44.dp),
+            )
+          }
+        }
+
+        // Expressive Play / Replay Button
+        FilledTonalIconButton(
+          onClick = {
+            if (prefs.hapticsEnabled) Haptics.click(context)
+            viewModel.startOrReplayPrompt()
+          },
+          modifier = Modifier
+            .align(Alignment.CenterEnd)
+            .padding(end = 20.dp)
+            .size(86.dp)
+            .scale(playScale),
+          shape = if (isToneActive) RoundedCornerShape(28.dp) else CircleShape,
+          colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = if (isToneActive) {
+              MaterialTheme.colorScheme.primary
+            } else {
+              MaterialTheme.colorScheme.primaryContainer
+            },
+            contentColor = if (isToneActive) {
+              MaterialTheme.colorScheme.onPrimary
+            } else {
+              MaterialTheme.colorScheme.onPrimaryContainer
+            },
+          ),
+        ) {
+          Icon(
+            imageVector = if (state.prompt.isEmpty() || !isPlaying) {
+              if (state.prompt.isEmpty()) Icons.Rounded.PlayArrow else Icons.Rounded.Replay
+            } else {
+              Icons.Rounded.GraphicEq
+            },
+            contentDescription = "Play",
+            modifier = Modifier.size(42.dp),
+          )
+        }
+      }
+    }
+
+    Spacer(Modifier.height(10.dp))
 
     // Bottom-anchored Expressive Unlock CTA
     if (state.canUnlockNext && prefs.kochLevel < MorseAlphabet.KOCH_SEQUENCE.size) {
@@ -448,7 +655,7 @@ fun KochScreen(
         },
         modifier = Modifier
           .fillMaxWidth()
-          .height(56.dp),
+          .height(54.dp),
         shapes = ButtonDefaults.shapes(),
         colors = ButtonDefaults.buttonColors(
           containerColor = MaterialTheme.colorScheme.tertiary,
@@ -468,6 +675,7 @@ fun KochScreen(
       Spacer(Modifier.height(10.dp))
     }
 
+    // 4. SELECTIONS — Bottom Expressive Answer Grid
     val columns = when {
       unlocked.size <= 4 -> 2
       unlocked.size <= 9 -> 3
@@ -475,18 +683,20 @@ fun KochScreen(
       else -> 5
     }
     val tileHeight = when {
-      unlocked.size <= 2 -> 136.dp
-      unlocked.size <= 4 -> 110.dp
-      unlocked.size <= 9 -> 80.dp
-      else -> 62.dp
+      unlocked.size <= 2 -> 132.dp
+      unlocked.size <= 4 -> 104.dp
+      unlocked.size <= 9 -> 78.dp
+      else -> 60.dp
     }
 
     LazyVerticalGrid(
       columns = GridCells.Fixed(columns),
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier
+        .fillMaxWidth()
+        .heightIn(max = 286.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
       horizontalArrangement = Arrangement.spacedBy(10.dp),
-      contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
+      contentPadding = PaddingValues(top = 4.dp, bottom = 14.dp),
     ) {
       items(unlocked, key = { it }) { ch ->
         val isNewest = ch == unlocked.last()
@@ -495,7 +705,7 @@ fun KochScreen(
           isNewest = isNewest,
           showHint = prefs.showHints && unlocked.size <= 16,
           height = tileHeight,
-          fontSize = if (unlocked.size <= 2) 50 else if (unlocked.size <= 4) 38 else if (unlocked.size <= 9) 28 else 22,
+          fontSize = if (unlocked.size <= 2) 48 else if (unlocked.size <= 4) 36 else if (unlocked.size <= 9) 28 else 22,
           onClick = {
             val hit = viewModel.submitAnswer(ch)
             if (prefs.hapticsEnabled && hit != null) {

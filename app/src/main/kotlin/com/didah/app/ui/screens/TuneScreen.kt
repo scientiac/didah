@@ -64,13 +64,18 @@ fun TuneScreen(
       .padding(horizontal = 16.dp, vertical = 10.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    // Daily Practice Card (high-contrast neutral surface + expressive accent bar)
+    // Daily Practice Card
     Surface(
       modifier = Modifier.fillMaxWidth(),
       shape = RoundedCornerShape(28.dp),
       color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
       Column(modifier = Modifier.padding(20.dp)) {
+        CardHeader(
+          title = "Daily Practice",
+          description = "Active Koch drill time and daily goal streak",
+        )
+        Spacer(Modifier.height(12.dp))
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -138,32 +143,39 @@ fun TuneScreen(
       }
     }
 
-    // Timing Card (Farnsworth & Speed)
+    // Timing, Tone & Koch Card
     Surface(
       modifier = Modifier.fillMaxWidth(),
       shape = RoundedCornerShape(28.dp),
       color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
       Column(
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
+        CardHeader(
+          title = "Speed, Audio & Koch",
+          description = "Tune character speed, Farnsworth spacing, tone pitch, unlocked level, and daily target",
+        )
         SliderRow(
-          label = "CHAR",
+          label = "Character Speed",
+          description = "How fast each dit and dah is sent",
           valueText = "${prefs.charWpm} WPM",
           value = prefs.charWpm.toFloat(),
           range = 15f..35f,
           onValueChange = { viewModel.setCharWpm(it.roundToInt()) },
         )
         SliderRow(
-          label = "SPACE",
+          label = "Spacing (Farnsworth)",
+          description = "Extra pause speed between characters and words",
           valueText = "${prefs.spaceWpm} WPM",
           value = prefs.spaceWpm.toFloat().coerceAtMost(prefs.charWpm.toFloat()),
           range = 5f..prefs.charWpm.toFloat().coerceAtLeast(6f),
           onValueChange = { viewModel.setSpaceWpm(it.roundToInt()) },
         )
         SliderRow(
-          label = "TONE",
+          label = "Tone Pitch",
+          description = "Frequency of the CW audio sine wave",
           valueText = "${prefs.toneHz} Hz",
           value = prefs.toneHz.toFloat(),
           range = 400f..1000f,
@@ -171,14 +183,16 @@ fun TuneScreen(
           onValueChangeFinished = { viewModel.previewTone(prefs.toneHz) },
         )
         SliderRow(
-          label = "KOCH",
+          label = "Koch Level",
+          description = "Number of characters unlocked in training",
           valueText = "${prefs.kochLevel} / ${MorseAlphabet.KOCH_SEQUENCE.size}",
           value = prefs.kochLevel.toFloat(),
           range = 2f..MorseAlphabet.KOCH_SEQUENCE.size.toFloat(),
           onValueChange = { viewModel.setKochLevel(it.roundToInt()) },
         )
         SliderRow(
-          label = "GOAL",
+          label = "Daily Goal",
+          description = "Target minutes of active practice per day",
           valueText = "${prefs.goalMinutes} min",
           value = prefs.goalMinutes.toFloat(),
           range = 5f..30f,
@@ -193,48 +207,60 @@ fun TuneScreen(
       shape = RoundedCornerShape(28.dp),
       color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
-      Row(
+      Column(
         modifier = Modifier
           .fillMaxWidth()
-          .padding(horizontal = 20.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+          .padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        Column {
-          Text("GROUP", style = MaterialTheme.typography.titleMedium)
-          Text(
-            "Chars per prompt",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
+        CardHeader(
+          title = "Prompt Groups",
+          description = "Number of characters sent back-to-back in each Koch drill prompt",
+        )
         val options = listOf(1, 3, 5)
-        SingleChoiceSegmentedButtonRow {
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
           options.forEachIndexed { idx, count ->
             SegmentedButton(
               selected = prefs.groupSize == count,
               onClick = { viewModel.setGroupSize(count) },
               shape = SegmentedButtonDefaults.itemShape(idx, options.size),
-              label = { Text("$count") },
+              label = { Text(if (count == 1) "1 char" else "$count chars") },
             )
           }
         }
       }
     }
 
-    // Toggles Card
+    // Feedback & Appearance Card
     Surface(
       modifier = Modifier.fillMaxWidth(),
       shape = RoundedCornerShape(28.dp),
       color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
       Column(
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        ToggleRow("HAPTICS", prefs.hapticsEnabled) { viewModel.setHaptics(it) }
-        ToggleRow("HINTS  · –", prefs.showHints) { viewModel.setShowHints(it) }
-        ToggleRow("DYNAMIC COLOR", prefs.dynamicColor) { viewModel.setDynamicColor(it) }
+        CardHeader(
+          title = "Feedback & Display",
+          description = "Control vibration, dot-dash visual hints, and app color theming",
+        )
+        Spacer(Modifier.height(2.dp))
+        ToggleRow(
+          label = "Haptics",
+          description = "Vibrate on key presses and answer feedback",
+          checked = prefs.hapticsEnabled,
+        ) { viewModel.setHaptics(it) }
+        ToggleRow(
+          label = "Hints  · –",
+          description = "Show Morse patterns on keys and reveals",
+          checked = prefs.showHints,
+        ) { viewModel.setShowHints(it) }
+        ToggleRow(
+          label = "Dynamic Color",
+          description = "Adapt theme palette from your wallpaper",
+          checked = prefs.dynamicColor,
+        ) { viewModel.setDynamicColor(it) }
       }
     }
     Spacer(Modifier.height(8.dp))
@@ -243,7 +269,10 @@ fun TuneScreen(
   if (showResetDialog) {
     AlertDialog(
       onDismissRequest = { showResetDialog = false },
-      title = { Text("Reset?") },
+      title = { Text("Reset progress?") },
+      text = {
+        Text("This clears your daily practice time and streak, and returns to Koch level 2.")
+      },
       confirmButton = {
         TextButton(onClick = {
           viewModel.resetAllProgress()
@@ -258,8 +287,28 @@ fun TuneScreen(
 }
 
 @Composable
+private fun CardHeader(
+  title: String,
+  description: String,
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Text(
+      text = title,
+      style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+      color = MaterialTheme.colorScheme.onSurface,
+    )
+    Text(
+      text = description,
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+  }
+}
+
+@Composable
 private fun SliderRow(
   label: String,
+  description: String,
   valueText: String,
   value: Float,
   range: ClosedFloatingPointRange<Float>,
@@ -270,10 +319,29 @@ private fun SliderRow(
     Row(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically,
+      verticalAlignment = Alignment.Top,
     ) {
-      Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      Text(valueText, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = label,
+          style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+          text = description,
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      Spacer(Modifier.width(12.dp))
+      Text(
+        text = valueText,
+        style = MaterialTheme.typography.titleMedium.copy(
+          fontWeight = FontWeight.Bold,
+          fontFeatureSettings = "tnum",
+        ),
+        color = MaterialTheme.colorScheme.primary,
+      )
     }
     Slider(
       value = value,
@@ -287,6 +355,7 @@ private fun SliderRow(
 @Composable
 private fun ToggleRow(
   label: String,
+  description: String,
   checked: Boolean,
   onCheckedChange: (Boolean) -> Unit,
 ) {
@@ -297,7 +366,22 @@ private fun ToggleRow(
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(label, style = MaterialTheme.typography.titleMedium)
+    Column(
+      modifier = Modifier
+        .weight(1f)
+        .padding(end = 12.dp),
+    ) {
+      Text(
+        text = label,
+        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+      Text(
+        text = description,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
     Switch(checked = checked, onCheckedChange = onCheckedChange)
   }
 }

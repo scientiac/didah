@@ -37,6 +37,10 @@ Handoff log so progress and context survive across sessions and model switches.
 - [x] Replaced weak `LocalHapticFeedback` with direct `Vibrator` / `VibrationEffect` helper (`Haptics.kt` + `VIBRATE` permission)
 - [x] Fixed `AudioTrack` native crash (`IllegalStateException` on rapid chip/tile taps) with generation-guarded thread-safe playback ownership in `MorseAudioEngine.kt`
 - [x] Polished `KochScreen` accuracy card, bold wavy progress ring/bar strokes, taller quick-hear chips, and vibrant bottom expressive answer keys
+- [x] Replaced per-sound `AudioTrack` create/release with a single persistent foreground continuous PCM mixer (`DiDah-Audio-Mixer`) using `USAGE_MEDIA` + `CONTENT_TYPE_MUSIC`, silent pre-fill warmup, 6 ms raised-cosine voice envelopes, and silent tail drain on `ON_STOP` to eliminate start/end speaker pops
+- [x] Rearranged `KochScreen` layout: accuracy/progress tracker card at top, bento metrics dashboard (daily goal ring, streak, Koch level/newest char, WPM/tone/group) + quick-hear chips in the middle, and signal/play block anchored directly above the bottom answer grid
+- [x] Added card headings, descriptions, slider/toggle subtitles, and clearer reset dialog text to `TuneScreen`
+- [x] Added `README.md` and `assets/didah-icon.svg`, and bumped version to `1.0.4`
 
 ## Next Steps / Verification
 - [ ] Add GitHub Actions signing secrets and push `main` + `v1` tag to trigger first release
