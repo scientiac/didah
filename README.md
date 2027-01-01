@@ -33,12 +33,8 @@ Di-Dah teaches Morse code by sound using the Koch method, ARRL Farnsworth timing
 ## Install
 
 <p align="center">
-  <a href="https://github.com/scientiac/didah/releases/latest">
-    <img src="https://img.shields.io/badge/GitHub-Releases-1C1917?style=for-the-badge&logo=github&logoColor=F5B942" alt="Get Di-Dah on GitHub">
-  </a>
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.didah.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fscientiac%2Fdidah%22%2C%22author%22%3A%22scientiac%22%2C%22name%22%3A%22Di-Dah%22%7D">
-    <img src="https://img.shields.io/badge/Obtainium-Install-1C1917?style=for-the-badge&logo=android&logoColor=F5B942" alt="Get Di-Dah on Obtainium">
-  </a>
+  <a href="https://github.com/scientiac/didah/releases/latest"><img src="https://img.shields.io/badge/GitHub-Releases-1C1917?style=for-the-badge&logo=github&logoColor=F5B942" alt="Get Di-Dah on GitHub" /></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%7B%22id%22%3A%22com.didah.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fscientiac%2Fdidah%22%2C%22author%22%3A%22scientiac%22%2C%22name%22%3A%22Di-Dah%22%7D"><img src="https://img.shields.io/badge/Obtainium-Install-1C1917?style=for-the-badge&logo=android&logoColor=F5B942" alt="Get Di-Dah on Obtainium" /></a>
 </p>
 
 ## Develop
