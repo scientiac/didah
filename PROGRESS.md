@@ -1,0 +1,41 @@
+# PROGRESS.md — Di-Dah
+
+Handoff log so progress and context survive across sessions and model switches.
+
+## Status
+- **Stage:** Built, deployed, and running on `Redmi_Note_9_Pro_Max` (`192.168.1.121:39653`).
+- **App ID:** `com.didah.app`
+- **App Name:** `Di-Dah`
+- **Debug APK:** `21 MB`
+- **Release APKs (R8 + ABI splits):** `1.3 MB` each (`didah-1.0.0-<abi>-<versionCode>.apk`, `1000001`–`1000004`)
+
+## Completed
+- [x] Initialized Android project with `android create empty-activity`
+- [x] Configured Gradle `9.9.4`, AGP `9.5.3`, Kotlin `2.5.0`, Compose BOM `2026.12.00` (M3 `1.5.0` Expressive), `compileSdk 37.2`, DataStore `1.1.7`
+- [x] Created minimalist vector launcher icon (`· –` amber emblem on dark stone)
+- [x] Implemented `MorseAlphabet.kt` (official 40-char Koch order, ITU map, `di-dah` rhythm syllables, ARRL Farnsworth timing)
+- [x] Implemented `MorseAudioEngine.kt` (click-free 5ms raised-cosine PCM `AudioTrack` playback + low-latency live oscillator thread)
+- [x] Implemented `PreferencesStore.kt` (DataStore persistence for Koch level, timing, tone Hz, daily goal, streak, haptics, hints, dynamic color, keyer mode)
+- [x] Implemented `DiDahViewModel.kt` (Koch drill loop + 90%/20-attempt unlock, daily practice clock, soundboard preview, brass pounder decoder/playback)
+- [x] Implemented Material 3 Expressive theme (`MaterialExpressiveTheme`, `MotionScheme.expressive()`, warm brass fallback + dynamic color)
+- [x] Built 4 zero-prose screens: `KochScreen`, `SoundboardScreen`, `PounderScreen`, `TuneScreen`
+- [x] Wired `ShortNavigationBar` shell in `Navigation.kt`
+- [x] Created `AGENTS.md`, `PROGRESS.md`, and executable `./run` wireless-ADB deploy script
+- [x] First-shot `./gradlew assembleDebug` succeeded with zero errors
+- [x] Installed & cold-launched cleanly on wirelessly connected phone (`Redmi_Note_9_Pro_Max`)
+- [x] Fixed `PounderScreen` long-code overflow clipping Play/Backspace/Clear buttons and tightened auto-decode gap timing
+- [x] Removed `di-dah` syllable text across UI — kept pure `· –` Morse glyphs only
+- [x] Anchored expressive morphing Koch answer buttons to the bottom thumb zone (with spring scale/corner/color feedback)
+- [x] Fixed `TuneScreen` top timer card contrast (`surfaceContainerHigh` + crisp accent streak pill & wavy bar)
+- [x] Redesigned adaptive launcher icon to thinner, smaller, centered waveform-style `· –` mark
+- [x] Verified R8-minified ABI-split release build (`1.3 MB` per ABI) and added GitHub Actions release workflow
+
+## Next Steps / Verification
+- [ ] Add GitHub Actions signing secrets and push `main` + `v1` tag to trigger first release
+- [ ] Test all 4 screens end-to-end (Koch 90% unlock flow, Soundboard previews, Straight/Paddle decode, Tune persistence)
+
+## Known Notes / Future Ideas
+- Clean up minor Kotlin 2.5 `runCatching` unused-value warnings in `MorseAudioEngine.kt` and deprecated `Slider` overload in `TuneScreen.kt`
+- Add optional prosigns (`AR`, `SK`, `BT`) filter tab in Soundboard
+- Add unit tests for `MorseAlphabet.timing` and `decode`
+- Optional ambient noise / QRM toggle for realistic CW copy practice
