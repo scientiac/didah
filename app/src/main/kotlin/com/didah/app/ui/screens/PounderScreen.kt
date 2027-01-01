@@ -45,9 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.didah.app.data.KeyerMode
 import com.didah.app.data.MorseAlphabet
 import com.didah.app.ui.DiDahViewModel
+import com.didah.app.ui.Haptics
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -67,7 +67,7 @@ fun PounderScreen(
   val prefs by viewModel.prefs.collectAsStateWithLifecycle()
   val state by viewModel.pounder.collectAsStateWithLifecycle()
   val isToneActive by viewModel.isToneActive.collectAsStateWithLifecycle()
-  val haptic = LocalHapticFeedback.current
+  val context = LocalContext.current
 
   DisposableEffect(Unit) {
     viewModel.onPounderEnter()
@@ -226,7 +226,7 @@ fun PounderScreen(
         StraightBrassKey(
           isPressed = state.isKeyDown,
           onDown = {
-            if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (prefs.hapticsEnabled) Haptics.click(context)
             viewModel.onStraightKeyDown()
           },
           onUp = { viewModel.onStraightKeyUp() },
@@ -333,6 +333,7 @@ private fun PaddleBrassKeys(
       label = "DI",
       hapticsEnabled = hapticsEnabled,
       containerColor = MaterialTheme.colorScheme.primaryContainer,
+      contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
       pressedColor = Color(0xFFF7BD48),
       onPress = onPress,
       onRelease = onRelease,
@@ -345,7 +346,8 @@ private fun PaddleBrassKeys(
       glyph = "–",
       label = "DAH",
       hapticsEnabled = hapticsEnabled,
-      containerColor = MaterialTheme.colorScheme.secondaryContainer,
+      containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+      contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
       pressedColor = Color(0xFFF7BD48),
       onPress = onPress,
       onRelease = onRelease,
@@ -364,13 +366,14 @@ private fun PaddleButton(
   label: String,
   hapticsEnabled: Boolean,
   containerColor: Color,
+  contentColor: Color,
   pressedColor: Color,
   onPress: (Char) -> Unit,
   onRelease: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   var pressed by remember { mutableStateOf(false) }
-  val haptic = LocalHapticFeedback.current
+  val context = LocalContext.current
   val scale by animateFloatAsState(
     targetValue = if (pressed) 0.95f else 1f,
     animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -387,7 +390,7 @@ private fun PaddleButton(
     label = "paddleBg",
   )
   val fg by animateColorAsState(
-    targetValue = if (pressed) Color(0xFF2B1C00) else MaterialTheme.colorScheme.onPrimaryContainer,
+    targetValue = if (pressed) Color(0xFF2B1C00) else contentColor,
     animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
     label = "paddleFg",
   )
@@ -399,7 +402,7 @@ private fun PaddleButton(
         awaitEachGesture {
           awaitFirstDown(requireUnconsumed = false)
           pressed = true
-          if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+          if (hapticsEnabled) Haptics.click(context)
           onPress(symbol)
           waitForUpOrCancellation()
           pressed = false
