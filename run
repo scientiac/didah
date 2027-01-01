@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_ID="com.didah.app"
+ACTIVITY="${APP_ID}/.MainActivity"
+APK="app/build/outputs/apk/debug/app-debug.apk"
+ADB_BIN="${ADB:-$(command -v adb || echo "$HOME/Android/Sdk/platform-tools/adb")}"
+
+ensure_device() {
+  local devices
+  devices="$("$ADB_BIN" devices | awk 'NR>1 && $2=="device" {print $1}')"
+  if [[ -n "$devices" ]]; then
+    return 0
+  fi
+
+  echo "No active ADB device found. Scanning wireless mDNS..."
+  local endpoint
+  endpoint="$("$ADB_BIN" mdns services 2>/dev/null | awk '/_adb-tls-connect._tcp/ {print $NF; exit}')"
+  if [[ -n "$endpoint" ]]; then
+    echo "Connecting to $endpoint..."
+    "$ADB_BIN" connect "$endpoint" || true
+  fi
+
+  devices="$("$ADB_BIN" devices | awk 'NR>1 && $2=="device" {print $1}')"
+  if [[ -z "$devices" ]]; then
+    echo "No connected device. Enable Wireless Debugging and run:"
+    echo "  ./run connect <ip:port>"
+    exit 1
+  fi
+}
+
+cmd="${1:-deploy}"
+
+case "$cmd" in
+  build)
+    ./gradlew assembleDebug
+    echo "APK ready: $APK"
+    ;;
+  connect)
+    target="${2:-}"
+    if [[ -z "$target" ]]; then
+      echo "Usage: ./run connect <ip:port>"
+      exit 1
+    fi
+    "$ADB_BIN" connect "$target"
+    ./gradlew assembleDebug
+    "$ADB_BIN" install -r "$APK"
+    "$ADB_BIN" shell am start -n "$ACTIVITY"
+    ;;
+  log)
+    ensure_device
+    pid="$("$ADB_BIN" shell pidof "$APP_ID" | tr -d '\r' || true)"
+    if [[ -n "$pid" ]]; then
+      "$ADB_BIN" logcat --pid="$pid"
+    else
+      "$ADB_BIN" logcat | grep --line-buffered "$APP_ID"
+    fi
+    ;;
+  deploy|"")
+    ./gradlew assembleDebug
+    ensure_device
+    echo "Installing $APK..."
+    "$ADB_BIN" install -r "$APK"
+    echo "Launching $ACTIVITY..."
+    "$ADB_BIN" shell am start -n "$ACTIVITY"
+    ;;
+  *)
+    echo "Usage: ./run [deploy|build|connect <ip:port>|log]"
+    exit 1
+    ;;
+esac
