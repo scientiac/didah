@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.didah.app.ui.DiDahViewModel
+import com.didah.app.ui.screens.CopyScreen
 import com.didah.app.ui.screens.KochScreen
 import com.didah.app.ui.screens.PounderScreen
 import com.didah.app.ui.screens.SoundboardScreen
@@ -56,6 +57,7 @@ fun MainNavigation(viewModel: DiDahViewModel = viewModel()) {
       ) { tab ->
         when (tab) {
           DiDahTab.KOCH -> KochScreen(viewModel)
+          DiDahTab.COPY -> CopyScreen(viewModel)
           DiDahTab.SOUND -> SoundboardScreen(viewModel)
           DiDahTab.KEY -> PounderScreen(viewModel)
           DiDahTab.TUNE -> TuneScreen(viewModel)

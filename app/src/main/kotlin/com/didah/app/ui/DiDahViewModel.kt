@@ -21,6 +21,40 @@ import kotlin.random.Random
 
 enum class FeedbackKind { NONE, HIT, MISS }
 
+enum class CopyMode(val label: String) {
+  WORDS("Words"),
+  GROUPS("Groups"),
+  CALLS("Calls"),
+}
+
+data class CopyStroke(
+  val isDot: Boolean,
+  /** Normalized (0..1) points inside the Copy Pad canvas so strokes survive resize/IME. */
+  val points: List<Pair<Float, Float>>,
+  val createdAtMs: Long = System.currentTimeMillis(),
+)
+
+data class CopyUiState(
+  val mode: CopyMode = CopyMode.WORDS,
+  val prompt: String = "",
+  val userAnswer: String = "",
+  /** Raw Morse shorthand drawn by the user ('.', '-', and ' ' letter gaps). */
+  val drawnMorse: String = "",
+  /** Pending symbols for the current letter when [autoTranslate] is enabled. */
+  val autoPendingCode: String = "",
+  val autoTranslate: Boolean = false,
+  val strokes: List<CopyStroke> = emptyList(),
+  val checked: Boolean = false,
+  val lastCorrect: Boolean = false,
+  val checkedCount: Int = 0,
+  val correctCount: Int = 0,
+  val activePromptIndex: Int = -1,
+  val sessionActive: Boolean = false,
+) {
+  val accuracyPct: Int
+    get() = if (checkedCount == 0) 0 else ((correctCount.toFloat() / checkedCount) * 100f).toInt()
+}
+
 data class KochUiState(
   val prompt: String = "",
   val typed: String = "",
@@ -63,6 +97,9 @@ class DiDahViewModel(application: Application) : AndroidViewModel(application) {
   private val _pounder = MutableStateFlow(PounderUiState())
   val pounder: StateFlow<PounderUiState> = _pounder.asStateFlow()
 
+  private val _copy = MutableStateFlow(CopyUiState())
+  val copy: StateFlow<CopyUiState> = _copy.asStateFlow()
+
   private val _activeSoundboardChar = MutableStateFlow<Char?>(null)
   val activeSoundboardChar: StateFlow<Char?> = _activeSoundboardChar.asStateFlow()
 
@@ -75,7 +112,10 @@ class DiDahViewModel(application: Application) : AndroidViewModel(application) {
   private var playJob: Job? = null
   private var feedbackJob: Job? = null
   private var decodeGapJob: Job? = null
+  private var copyAutoDecodeJob: Job? = null
   private var paddleJob: Job? = null
+  @Volatile private var paddleHeld: Boolean = false
+  @Volatile private var activePaddleSymbol: Char? = null
   private var keyDownAtMs: Long = 0L
 
   init {
@@ -84,11 +124,11 @@ class DiDahViewModel(application: Application) : AndroidViewModel(application) {
         audio.updateToneHz(p.toneHz)
       }
     }
-    // Lightweight practice clock: increments only while actively drilling Koch
+    // Lightweight practice clock: increments while actively drilling Koch or Copy
     viewModelScope.launch {
       while (true) {
         delay(5_000L)
-        if (_koch.value.sessionActive) {
+        if (_koch.value.sessionActive || _copy.value.sessionActive) {
           store.addPracticeSeconds(5)
         }
       }
@@ -272,6 +312,218 @@ class DiDahViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  // --- Copy / Head-Copy ---
+
+  fun setCopySessionActive(active: Boolean) {
+    _copy.update { it.copy(sessionActive = active) }
+  }
+
+  fun copySetMode(mode: CopyMode) {
+    if (_copy.value.mode == mode && _copy.value.prompt.isNotEmpty()) return
+    _copy.update { it.copy(mode = mode) }
+    copyNextPrompt(autoPlay = true)
+  }
+
+  fun copyStartOrReplay() {
+    val state = _copy.value
+    if (state.prompt.isEmpty()) {
+      copyNextPrompt(autoPlay = true)
+    } else {
+      playCopyPrompt()
+    }
+  }
+
+  fun copyNextPrompt(autoPlay: Boolean = true) {
+    copyAutoDecodeJob?.cancel()
+    val p = prefs.value
+    val next = when (_copy.value.mode) {
+      CopyMode.WORDS -> MorseAlphabet.COPY_WORDS.random()
+      CopyMode.GROUPS -> {
+        val pool = unlockedChars(p.kochLevel)
+        val len = if (p.groupSize == 1) 3 else p.groupSize
+        buildString { repeat(len) { append(pool.random()) } }
+      }
+      CopyMode.CALLS -> MorseAlphabet.randomCallsign()
+    }
+    _copy.update {
+      it.copy(
+        prompt = next,
+        userAnswer = "",
+        drawnMorse = "",
+        autoPendingCode = "",
+        strokes = emptyList(),
+        checked = false,
+        lastCorrect = false,
+        activePromptIndex = -1,
+        sessionActive = true,
+      )
+    }
+    if (autoPlay) playCopyPrompt()
+  }
+
+  fun playCopyPrompt() {
+    val prompt = _copy.value.prompt
+    if (prompt.isEmpty()) return
+    val p = prefs.value
+    playJob?.cancel()
+    playJob = viewModelScope.launch {
+      _copy.update { it.copy(sessionActive = true) }
+      audio.playText(
+        text = prompt,
+        charWpm = p.charWpm,
+        spaceWpm = p.spaceWpm,
+        toneHz = p.toneHz,
+        onCharIndex = { idx -> _copy.update { it.copy(activePromptIndex = idx) } },
+      )
+      _copy.update { it.copy(activePromptIndex = -1) }
+    }
+  }
+
+  fun copySetAnswer(text: String) {
+    val cleaned = text.uppercase().filter { it.isLetterOrDigit() || it in " .,?/=+-@" }
+    _copy.update {
+      if (it.checked) it else it.copy(userAnswer = cleaned.take(24))
+    }
+  }
+
+  fun copyToggleAutoTranslate() {
+    copyAutoDecodeJob?.cancel()
+    _copy.update { state ->
+      val nextAuto = !state.autoTranslate
+      if (nextAuto && !state.checked && state.userAnswer.isBlank() && state.drawnMorse.isNotBlank()) {
+        // Translate any shorthand already drawn when switching Auto ON
+        val translated = state.drawnMorse
+          .trim()
+          .split(' ')
+          .filter { it.isNotEmpty() }
+          .map { code -> MorseAlphabet.decode(code) ?: '?' }
+          .joinToString("")
+          .take(24)
+        state.copy(
+          autoTranslate = true,
+          autoPendingCode = "",
+          userAnswer = translated,
+        )
+      } else {
+        state.copy(autoTranslate = nextAuto, autoPendingCode = "")
+      }
+    }
+  }
+
+  fun copyAddGestureSymbol(symbol: Char, stroke: CopyStroke) {
+    if (_copy.value.checked) return
+    val isAuto = _copy.value.autoTranslate
+    val now = System.currentTimeMillis()
+    _copy.update {
+      val freshStrokes = it.strokes.filter { s -> now - s.createdAtMs < 3_000L }
+      it.copy(
+        drawnMorse = (it.drawnMorse + symbol).take(64),
+        autoPendingCode = if (isAuto) (it.autoPendingCode + symbol).take(8) else "",
+        strokes = (freshStrokes + stroke).takeLast(48),
+        sessionActive = true,
+      )
+    }
+    if (isAuto) {
+      copyAutoDecodeJob?.cancel()
+      copyAutoDecodeJob = viewModelScope.launch {
+        delay(850L)
+        copyCommitAutoCode()
+      }
+    }
+  }
+
+  private fun copyCommitAutoCode() {
+    copyAutoDecodeJob?.cancel()
+    _copy.update { state ->
+      if (state.checked || state.autoPendingCode.isEmpty()) return@update state
+      val decoded = MorseAlphabet.decode(state.autoPendingCode) ?: '?'
+      val nextDrawn = if (state.drawnMorse.isNotEmpty() && !state.drawnMorse.endsWith(' ')) {
+        (state.drawnMorse + ' ').take(64)
+      } else {
+        state.drawnMorse
+      }
+      state.copy(
+        autoPendingCode = "",
+        drawnMorse = nextDrawn,
+        userAnswer = (state.userAnswer + decoded).take(24),
+      )
+    }
+  }
+
+  /** Adds a visual separator gap between drawn Morse letters (and commits current letter if Auto is on). */
+  fun copyInsertGap() {
+    if (_copy.value.checked) return
+    if (_copy.value.autoTranslate && _copy.value.autoPendingCode.isNotEmpty()) {
+      copyCommitAutoCode()
+      return
+    }
+    _copy.update {
+      if (it.drawnMorse.isNotEmpty() && !it.drawnMorse.endsWith(' ')) {
+        it.copy(drawnMorse = (it.drawnMorse + ' ').take(64))
+      } else {
+        it
+      }
+    }
+  }
+
+  fun copyBackspaceDrawn() {
+    copyAutoDecodeJob?.cancel()
+    _copy.update {
+      if (it.checked) return@update it
+      val wasSymbol = it.drawnMorse.lastOrNull() == '.' || it.drawnMorse.lastOrNull() == '-'
+      it.copy(
+        drawnMorse = it.drawnMorse.dropLast(1),
+        autoPendingCode = if (wasSymbol && it.autoPendingCode.isNotEmpty()) {
+          it.autoPendingCode.dropLast(1)
+        } else {
+          it.autoPendingCode
+        },
+        strokes = if (wasSymbol && it.strokes.isNotEmpty()) it.strokes.dropLast(1) else it.strokes,
+      )
+    }
+  }
+
+  fun copyClearDrawn() {
+    copyAutoDecodeJob?.cancel()
+    _copy.update {
+      if (it.checked) it else it.copy(drawnMorse = "", autoPendingCode = "", strokes = emptyList())
+    }
+  }
+
+  fun copyClearAnswer() {
+    _copy.update {
+      if (it.checked) it else it.copy(userAnswer = "")
+    }
+  }
+
+  fun copyCheck(): Boolean? {
+    copyAutoDecodeJob?.cancel()
+    val current = _copy.value
+    if (current.prompt.isEmpty() || current.checked) return null
+    val pendingDecoded = if (current.autoTranslate && current.autoPendingCode.isNotEmpty()) {
+      MorseAlphabet.decode(current.autoPendingCode)?.toString() ?: "?"
+    } else {
+      ""
+    }
+    val finalAnswer = (current.userAnswer + pendingDecoded).trim().uppercase()
+    val expected = current.prompt.trim().uppercase()
+    val isCorrect = finalAnswer == expected
+    _copy.update {
+      it.copy(
+        userAnswer = finalAnswer,
+        autoPendingCode = "",
+        checked = true,
+        lastCorrect = isCorrect,
+        checkedCount = it.checkedCount + 1,
+        correctCount = it.correctCount + if (isCorrect) 1 else 0,
+      )
+    }
+    viewModelScope.launch {
+      audio.playCue(correct = isCorrect, baseHz = prefs.value.toneHz)
+    }
+    return isCorrect
+  }
+
   // --- Brass Pounder ---
 
   fun onPounderEnter() {
@@ -281,6 +533,8 @@ class DiDahViewModel(application: Application) : AndroidViewModel(application) {
   }
 
   fun onPounderExit() {
+    paddleHeld = false
+    activePaddleSymbol = null
     paddleJob?.cancel()
     decodeGapJob?.cancel()
     audio.setLiveKeyDown(false)
@@ -310,14 +564,22 @@ class DiDahViewModel(application: Application) : AndroidViewModel(application) {
     scheduleDecodeGap()
   }
 
+  /**
+   * Electronic keyer paddle behavior:
+   * A quick tap always finishes its full di/dah element and appends the symbol.
+   * Holding continues repeating cleanly until released.
+   */
   fun onPaddlePress(symbol: Char) {
-    paddleJob?.cancel()
     decodeGapJob?.cancel()
+    paddleHeld = true
+    activePaddleSymbol = symbol
+    if (paddleJob?.isActive == true) return
     paddleJob = viewModelScope.launch {
-      val dit = MorseAlphabet.ditMs(prefs.value.charWpm)
-      val onMs = (if (symbol == '.') dit else dit * 3.0).toLong().coerceAtLeast(35L)
-      val offMs = dit.toLong().coerceAtLeast(35L)
       while (true) {
+        val sym = activePaddleSymbol ?: break
+        val dit = MorseAlphabet.ditMs(prefs.value.charWpm)
+        val onMs = (if (sym == '.') dit else dit * 3.0).toLong().coerceAtLeast(35L)
+        val offMs = dit.toLong().coerceAtLeast(35L)
         audio.setLiveKeyDown(true)
         _pounder.update { it.copy(isKeyDown = true) }
         delay(onMs)
@@ -325,19 +587,20 @@ class DiDahViewModel(application: Application) : AndroidViewModel(application) {
         _pounder.update {
           it.copy(
             isKeyDown = false,
-            currentCode = it.currentCode + symbol,
+            currentCode = it.currentCode + sym,
           )
         }
+        if (!paddleHeld) break
         delay(offMs)
+        if (!paddleHeld) break
       }
+      activePaddleSymbol = null
+      scheduleDecodeGap()
     }
   }
 
   fun onPaddleRelease() {
-    paddleJob?.cancel()
-    audio.setLiveKeyDown(false)
-    _pounder.update { it.copy(isKeyDown = false) }
-    scheduleDecodeGap()
+    paddleHeld = false
   }
 
   private fun scheduleDecodeGap() {

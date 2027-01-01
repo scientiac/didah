@@ -66,6 +66,32 @@ object MorseAlphabet {
   val DIGITS: List<Char> = ('0'..'9').toList()
   val PUNCTUATION: List<Char> = listOf('.', ',', '?', '/', '=', '+', '-', '@')
 
+  /** Common short English and CW QSO words for head-copy practice. */
+  val COPY_WORDS: List<String> = listOf(
+    "CQ", "DE", "TNX", "QTH", "QSL", "RST", "OM", "YL", "ES", "HR",
+    "WX", "ANT", "RIG", "FB", "GL", "GE", "GM", "GA", "73", "88",
+    "5NN", "UR", "MY", "IS", "IN", "TO", "OF", "AT", "ON", "BY",
+    "THE", "AND", "FOR", "YOU", "ARE", "BUT", "NOT", "ALL", "CAN", "HER",
+    "WAS", "ONE", "OUR", "OUT", "DAY", "GET", "HAS", "HIM", "HOW", "MAN",
+    "NEW", "NOW", "OLD", "SEE", "TWO", "WAY", "WHO", "BOY", "DID", "ITS",
+    "LET", "PUT", "SAY", "SHE", "TOO", "USE", "KEY", "AIR", "BAND", "WAVE",
+    "TONE", "CODE", "SEND", "COPY", "CALL", "GOOD", "NAME", "CITY", "HOME", "TEST",
+    "TIME", "WORK", "OPEN", "FAST", "SLOW", "HEAR", "LOUD", "REAL", "RADIO", "MORSE",
+  )
+
+  private val CALL_PREFIXES = listOf("W", "K", "N", "G", "M", "F", "VE", "VA", "DL", "JA", "VK", "ZL", "OH", "SM", "ON", "HB", "9N", "VU")
+
+  /** Generates a realistic amateur radio callsign for copying practice. */
+  fun randomCallsign(): String {
+    val prefix = CALL_PREFIXES.random()
+    val digit = ('0'..'9').random()
+    val suffixLen = if (prefix.length == 1) listOf(2, 3).random() else 2
+    val suffix = buildString {
+      repeat(suffixLen) { append(('A'..'Z').random()) }
+    }
+    return "$prefix$digit$suffix"
+  }
+
   fun codeOf(c: Char): String = CHAR_TO_CODE[c.uppercaseChar()].orEmpty()
 
   fun phoneticOf(c: Char): String = CHAR_TO_PHONETIC[c.uppercaseChar()].orEmpty()

@@ -41,6 +41,11 @@ Handoff log so progress and context survive across sessions and model switches.
 - [x] Rearranged `KochScreen` layout: accuracy/progress tracker card at top, bento metrics dashboard (daily goal ring, streak, Koch level/newest char, WPM/tone/group) + quick-hear chips in the middle, and signal/play block anchored directly above the bottom answer grid
 - [x] Added card headings, descriptions, slider/toggle subtitles, and clearer reset dialog text to `TuneScreen`
 - [x] Added `README.md` and `assets/didah-icon.svg`, and bumped version to `1.0.4`
+- [x] Made `KochScreen` scale dynamically across 3 density tiers (expanded / compact / ultra-compact) so all unlocked characters up to 40 fit cleanly on screen without scrolling
+- [x] Fixed `Paddle` quick-tap drop bug in `DiDahViewModel` (electronic keyer behavior: quick taps always finish their full element and register; holding repeats cleanly)
+- [x] Changed default `showHints` preference to `false` in `PreferencesStore`
+- [x] Added `Copy` / Head-Copy tab (`CopyScreen.kt`) with `Words`/`Groups`/`Calls` modes, raw visual drawn Morse shorthand tape (`· –` with manual letter gaps, never auto-decoded), hand-drawn gesture Copy Pad (tap=`·`, horizontal swipe=`–`, swipe down=gap, swipe up=undo), manual typed answer box, and `Check` button with per-character diff review
+- [x] Removed `KEY`, `DI`, and `DAH` text labels from `PounderScreen` key/paddle surfaces
 
 ## Next Steps / Verification
 - [ ] Add GitHub Actions signing secrets and push `main` + `v1` tag to trigger first release

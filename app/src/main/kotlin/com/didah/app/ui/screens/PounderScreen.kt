@@ -304,13 +304,7 @@ private fun StraightBrassKey(
         imageVector = Icons.Rounded.RadioButtonChecked,
         contentDescription = "Key",
         tint = fgColor,
-        modifier = Modifier.size(64.dp),
-      )
-      Spacer(Modifier.height(10.dp))
-      Text(
-        text = "KEY",
-        style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = 6.sp),
-        color = fgColor,
+        modifier = Modifier.size(72.dp),
       )
     }
   }
@@ -330,7 +324,6 @@ private fun PaddleBrassKeys(
     PaddleButton(
       symbol = '.',
       glyph = "·",
-      label = "DI",
       hapticsEnabled = hapticsEnabled,
       containerColor = MaterialTheme.colorScheme.primaryContainer,
       contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -344,7 +337,6 @@ private fun PaddleBrassKeys(
     PaddleButton(
       symbol = '-',
       glyph = "–",
-      label = "DAH",
       hapticsEnabled = hapticsEnabled,
       containerColor = MaterialTheme.colorScheme.tertiaryContainer,
       contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -363,7 +355,6 @@ private fun PaddleBrassKeys(
 private fun PaddleButton(
   symbol: Char,
   glyph: String,
-  label: String,
   hapticsEnabled: Boolean,
   containerColor: Color,
   contentColor: Color,
@@ -420,13 +411,8 @@ private fun PaddleButton(
     ) {
       Text(
         text = glyph,
-        fontSize = 84.sp,
+        fontSize = 96.sp,
         fontWeight = FontWeight.Black,
-        color = fg,
-      )
-      Text(
-        text = label,
-        style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = 4.sp),
         color = fg,
       )
     }
