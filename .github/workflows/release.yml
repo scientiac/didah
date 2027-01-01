@@ -23,24 +23,60 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Resolve version
+      - name: Resolve version and check if release is new
         id: ver
         shell: bash
         run: |
           if [[ -n "${{ github.event.inputs.version }}" ]]; then
             RAW="${{ github.event.inputs.version }}"
+            TARGET_TAG="v${RAW#v}"
           elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             RAW="${GITHUB_REF_NAME}"
+            TARGET_TAG="${GITHUB_REF_NAME}"
           else
-            RAW="$(grep -oE '"[0-9]+\.[0-9]+(\.[0-9]+)?"' app/build.gradle.kts | head -n1 | tr -d '"')"
+            # Source of truth: appVersionName default in app/build.gradle.kts
+            RAW="$(sed -n 's/.*?: *"\([0-9][0-9.]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
+            if [[ -z "$RAW" ]]; then
+              echo "Could not parse appVersionName from app/build.gradle.kts"
+              exit 1
+            fi
+            TARGET_TAG="v${RAW#v}"
           fi
+
           RAW="${RAW#v}"
           IFS='.' read -r MAJOR MINOR PATCH <<< "$RAW"
-          VERSION="${MAJOR:-1}.${MINOR:-0}.${PATCH:-0}"
+          MAJOR="${MAJOR:-1}"
+          MINOR="${MINOR:-0}"
+          PATCH="${PATCH:-0}"
+          VERSION="${MAJOR}.${MINOR}.${PATCH}"
+
+          SHOULD_RELEASE="false"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            SHOULD_RELEASE="true"
+            TARGET_TAG="${GITHUB_REF_NAME}"
+          elif [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            SHOULD_RELEASE="true"
+          else
+            # On push to main: release only if this version tag doesn't already exist
+            EXISTS=0
+            if git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null; then
+              EXISTS=1
+            fi
+            if [[ "$MINOR" == "0" && "$PATCH" == "0" ]] && git rev-parse -q --verify "refs/tags/v${MAJOR}" >/dev/null; then
+              EXISTS=1
+            fi
+            if [[ "$EXISTS" == "0" ]]; then
+              SHOULD_RELEASE="true"
+            fi
+          fi
+
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          echo "Resolved version: $VERSION"
+          echo "tag=$TARGET_TAG" >> "$GITHUB_OUTPUT"
+          echo "should_release=$SHOULD_RELEASE" >> "$GITHUB_OUTPUT"
+          echo "Resolved version=$VERSION tag=$TARGET_TAG should_release=$SHOULD_RELEASE"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -118,10 +154,11 @@ jobs:
           path: release-apks/*.apk
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.ver.outputs.should_release == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: Di-Dah ${{ github.ref_name }}
+          tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Di-Dah ${{ steps.ver.outputs.tag }}
           files: release-apks/*.apk
           generate_release_notes: true
