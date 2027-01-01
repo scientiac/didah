@@ -76,18 +76,32 @@ fun TuneScreen(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Text(
-            text = "%d:%02d / %d:00".format(mins, secs, prefs.goalMinutes),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-          )
+          Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+              text = "%d:%02d".format(mins, secs),
+              style = MaterialTheme.typography.displayMedium.copy(
+                fontWeight = FontWeight.Black,
+                fontFeatureSettings = "tnum",
+              ),
+              color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+              text = " / %d:00".format(prefs.goalMinutes),
+              style = MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+              ),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(bottom = 5.dp),
+            )
+          }
           Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
               shape = RoundedCornerShape(50),
               color = MaterialTheme.colorScheme.primaryContainer,
             ) {
               Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
               ) {
                 Icon(
@@ -98,7 +112,10 @@ fun TuneScreen(
                 Spacer(Modifier.width(4.dp))
                 Text(
                   text = "${prefs.streakDays}",
-                  style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                  style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Black,
+                    fontFeatureSettings = "tnum",
+                  ),
                   color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
               }
