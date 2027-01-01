@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - main
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       version:
@@ -32,10 +30,6 @@ jobs:
         run: |
           if [[ -n "${{ github.event.inputs.version }}" ]]; then
             RAW="${{ github.event.inputs.version }}"
-            TARGET_TAG="v${RAW#v}"
-          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            RAW="${GITHUB_REF_NAME}"
-            TARGET_TAG="${GITHUB_REF_NAME}"
           else
             # Source of truth: appVersionName default in app/build.gradle.kts
             RAW="$(sed -n 's/.*?: *"\([0-9][0-9.]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
@@ -43,7 +37,6 @@ jobs:
               echo "Could not parse appVersionName from app/build.gradle.kts"
               exit 1
             fi
-            TARGET_TAG="v${RAW#v}"
           fi
 
           RAW="${RAW#v}"
@@ -52,17 +45,15 @@ jobs:
           MINOR="${MINOR:-0}"
           PATCH="${PATCH:-0}"
           VERSION="${MAJOR}.${MINOR}.${PATCH}"
+          TARGET_TAG="v${VERSION}"
 
           SHOULD_RELEASE="false"
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            SHOULD_RELEASE="true"
-            TARGET_TAG="${GITHUB_REF_NAME}"
-          elif [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
             SHOULD_RELEASE="true"
           else
-            # On push to main: release only if this version tag doesn't already exist
+            # Release only if this version tag doesn't already exist
             EXISTS=0
-            if git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null; then
+            if git rev-parse -q --verify "refs/tags/${TARGET_TAG}" >/dev/null; then
               EXISTS=1
             fi
             if [[ "$MINOR" == "0" && "$PATCH" == "0" ]] && git rev-parse -q --verify "refs/tags/v${MAJOR}" >/dev/null; then
@@ -84,13 +75,18 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK components
+        shell: bash
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n1)"
+          if [[ -z "$SDKMANAGER" ]]; then
+            echo "sdkmanager not found under $SDK_ROOT"
+            exit 1
+          fi
+          echo "Using $SDKMANAGER (SDK: $SDK_ROOT)"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37.2" "build-tools;37.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
