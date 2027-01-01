@@ -51,7 +51,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -74,6 +77,7 @@ fun KochScreen(
   val isToneActive by viewModel.isToneActive.collectAsStateWithLifecycle()
   val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
   val context = LocalContext.current
+  val density = LocalDensity.current
 
   DisposableEffect(Unit) {
     onDispose { viewModel.setSessionActive(false) }
@@ -107,6 +111,13 @@ fun KochScreen(
     label = "fbContent",
   )
 
+  val ringStroke = remember(density) {
+    Stroke(width = with(density) { 4.dp.toPx() }, cap = StrokeCap.Round)
+  }
+  val barStroke = remember(density) {
+    Stroke(width = with(density) { 5.dp.toPx() }, cap = StrokeCap.Round)
+  }
+
   Column(
     modifier = modifier
       .fillMaxSize()
@@ -127,9 +138,12 @@ fun KochScreen(
       ) {
         Text(
           text = "${prefs.kochLevel} / ${MorseAlphabet.KOCH_SEQUENCE.size}",
-          style = MaterialTheme.typography.labelLarge,
+          style = MaterialTheme.typography.labelLarge.copy(
+            fontWeight = FontWeight.Bold,
+            fontFeatureSettings = "tnum",
+          ),
           color = MaterialTheme.colorScheme.onPrimaryContainer,
-          modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+          modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
         )
       }
 
@@ -139,120 +153,174 @@ fun KochScreen(
       ) {
         Text(
           text = "${prefs.charWpm} / ${prefs.spaceWpm} WPM",
-          style = MaterialTheme.typography.labelLarge,
+          style = MaterialTheme.typography.labelLarge.copy(
+            fontWeight = FontWeight.SemiBold,
+            fontFeatureSettings = "tnum",
+          ),
           color = MaterialTheme.colorScheme.onSurface,
-          modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+          modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
         )
       }
 
-      Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp)) {
+      Box(contentAlignment = Alignment.Center, modifier = Modifier.size(46.dp)) {
         CircularWavyProgressIndicator(
           progress = { dailyProgress },
           modifier = Modifier.fillMaxSize(),
           color = MaterialTheme.colorScheme.primary,
-          trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+          trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+          stroke = ringStroke,
+          trackStroke = ringStroke,
         )
         val mins = prefs.todaySeconds / 60
         Text(
           text = "${mins}m",
-          style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+          style = MaterialTheme.typography.labelSmall.copy(
+            fontWeight = FontWeight.Black,
+            fontFeatureSettings = "tnum",
+          ),
           color = MaterialTheme.colorScheme.onSurface,
         )
       }
     }
 
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(12.dp))
 
-    // Accuracy meter toward 90% Koch unlock
-    Column(modifier = Modifier.fillMaxWidth()) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+    // Expressive Accuracy Card with bold wavy progress bar
+    Surface(
+      modifier = Modifier.fillMaxWidth(),
+      shape = RoundedCornerShape(26.dp),
+      color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 18.dp, vertical = 14.dp),
       ) {
-        Text(
-          text = "${state.accuracyPct}%",
-          style = MaterialTheme.typography.titleLarge,
-          color = if (state.accuracy >= 0.9f && state.attempts >= 5) {
-            MaterialTheme.colorScheme.tertiary
-          } else {
-            MaterialTheme.colorScheme.onSurface
-          },
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Text(
-            text = "${state.hits}/${state.attempts}",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          Spacer(Modifier.width(8.dp))
-          Text(
-            text = "90%",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-          )
-          if (state.attempts > 0) {
-            Spacer(Modifier.width(4.dp))
-            FilledTonalIconButton(
-              onClick = { viewModel.resetKochRound() },
-              modifier = Modifier.size(28.dp),
-              colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+              text = "${state.accuracyPct}%",
+              style = MaterialTheme.typography.headlineLarge.copy(
+                fontWeight = FontWeight.Black,
+                fontFeatureSettings = "tnum",
               ),
+              color = if (state.accuracy >= 0.9f && state.attempts >= 5) {
+                MaterialTheme.colorScheme.tertiary
+              } else {
+                MaterialTheme.colorScheme.onSurface
+              },
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+              text = "/ 90%",
+              style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+              ),
+              color = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.padding(bottom = 3.dp),
+            )
+          }
+
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Surface(
+              shape = CircleShape,
+              color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
-              Icon(
-                imageVector = Icons.Rounded.Refresh,
-                contentDescription = "Reset",
-                modifier = Modifier.size(16.dp),
+              Text(
+                text = "${state.hits} / ${state.attempts}",
+                style = MaterialTheme.typography.labelLarge.copy(
+                  fontWeight = FontWeight.Bold,
+                  fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
               )
+            }
+            if (state.attempts > 0) {
+              FilledTonalIconButton(
+                onClick = {
+                  if (prefs.hapticsEnabled) Haptics.click(context)
+                  viewModel.resetKochRound()
+                },
+                modifier = Modifier.size(32.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                  containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.Refresh,
+                  contentDescription = "Reset",
+                  modifier = Modifier.size(18.dp),
+                )
+              }
             }
           }
         }
+
+        Spacer(Modifier.height(10.dp))
+
+        LinearWavyProgressIndicator(
+          progress = { state.accuracy.coerceIn(0f, 1f) },
+          modifier = Modifier
+            .fillMaxWidth()
+            .height(12.dp),
+          color = if (state.canUnlockNext) {
+            MaterialTheme.colorScheme.tertiary
+          } else {
+            MaterialTheme.colorScheme.primary
+          },
+          trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+          stroke = barStroke,
+          trackStroke = barStroke,
+        )
       }
-      Spacer(Modifier.height(6.dp))
-      LinearWavyProgressIndicator(
-        progress = { state.accuracy.coerceIn(0f, 1f) },
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(10.dp),
-        color = if (state.canUnlockNext) {
-          MaterialTheme.colorScheme.tertiary
-        } else {
-          MaterialTheme.colorScheme.primary
-        },
-        trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-      )
     }
 
     Spacer(Modifier.height(12.dp))
 
-    // Unlocked Koch strip
+    // Unlocked Koch quick-hear chip strip (safe against rapid tapping!)
     LazyRow(
       modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
       contentPadding = PaddingValues(horizontal = 2.dp),
     ) {
-      items(unlocked) { ch ->
+      items(unlocked, key = { it }) { ch ->
         val isNewest = ch == unlocked.last()
         Surface(
-          shape = RoundedCornerShape(10.dp),
+          shape = RoundedCornerShape(14.dp),
           color = if (isNewest) {
-            MaterialTheme.colorScheme.secondaryContainer
+            MaterialTheme.colorScheme.tertiaryContainer
           } else {
-            MaterialTheme.colorScheme.surfaceContainer
+            MaterialTheme.colorScheme.surfaceContainerHigh
           },
-          onClick = { viewModel.previewChar(ch) },
+          onClick = {
+            if (prefs.hapticsEnabled) Haptics.click(context)
+            viewModel.previewChar(ch)
+          },
+          modifier = Modifier.height(40.dp),
         ) {
-          Text(
-            text = ch.toString(),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (isNewest) {
-              MaterialTheme.colorScheme.onSecondaryContainer
-            } else {
-              MaterialTheme.colorScheme.onSurfaceVariant
-            },
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-          )
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 14.dp),
+          ) {
+            Text(
+              text = ch.toString(),
+              style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+              color = if (isNewest) {
+                MaterialTheme.colorScheme.onTertiaryContainer
+              } else {
+                MaterialTheme.colorScheme.onSurface
+              },
+            )
+          }
         }
       }
     }
@@ -267,12 +335,12 @@ fun KochScreen(
       Surface(
         modifier = Modifier
           .fillMaxWidth()
-          .height(148.dp),
+          .height(152.dp),
         shape = RoundedCornerShape(36.dp),
         color = feedbackContainer,
       ) {
         Box(modifier = Modifier.fillMaxSize()) {
-          // Revealed char + pure · – glyph only (zero word descriptions)
+          // Revealed char + pure · – glyph only
           Column(
             modifier = Modifier
               .align(Alignment.CenterStart)
@@ -283,7 +351,7 @@ fun KochScreen(
             if (revealed != null) {
               Text(
                 text = revealed.toString(),
-                style = MaterialTheme.typography.displayLarge,
+                style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Black),
                 color = feedbackContent,
               )
               if (prefs.showHints) {
@@ -298,17 +366,25 @@ fun KochScreen(
                 )
               }
             } else if (state.prompt.isNotEmpty()) {
-              Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+              Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
                 state.prompt.indices.forEach { i ->
                   val done = i < state.typed.length
                   val active = i == state.activePromptIndex
+                  val dotSize by animateDpAsState(
+                    targetValue = if (active) 24.dp else 14.dp,
+                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                    label = "dotSize",
+                  )
                   Surface(
-                    modifier = Modifier.size(if (active) 22.dp else 14.dp),
+                    modifier = Modifier.size(dotSize),
                     shape = CircleShape,
                     color = when {
                       done -> MaterialTheme.colorScheme.primary
                       active -> MaterialTheme.colorScheme.tertiary
-                      else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
+                      else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
                     },
                   ) {}
                 }
@@ -318,7 +394,7 @@ fun KochScreen(
                 imageVector = Icons.Rounded.GraphicEq,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(48.dp),
               )
             }
           }
@@ -332,9 +408,9 @@ fun KochScreen(
             modifier = Modifier
               .align(Alignment.CenterEnd)
               .padding(end = 22.dp)
-              .size(96.dp)
+              .size(98.dp)
               .scale(playScale),
-            shape = if (isToneActive) RoundedCornerShape(28.dp) else CircleShape,
+            shape = if (isToneActive) RoundedCornerShape(30.dp) else CircleShape,
             colors = IconButtonDefaults.filledTonalIconButtonColors(
               containerColor = if (isToneActive) {
                 MaterialTheme.colorScheme.primary
@@ -355,14 +431,14 @@ fun KochScreen(
                 Icons.Rounded.GraphicEq
               },
               contentDescription = "Play",
-              modifier = Modifier.size(46.dp),
+              modifier = Modifier.size(48.dp),
             )
           }
         }
       }
     }
 
-    // Bottom-anchored Expressive Action & Answer Pad (easy one-handed thumb reach)
+    // Bottom-anchored Expressive Unlock CTA
     if (state.canUnlockNext && prefs.kochLevel < MorseAlphabet.KOCH_SEQUENCE.size) {
       val nextChar = MorseAlphabet.KOCH_SEQUENCE[prefs.kochLevel]
       Button(
@@ -372,7 +448,7 @@ fun KochScreen(
         },
         modifier = Modifier
           .fillMaxWidth()
-          .height(54.dp),
+          .height(56.dp),
         shapes = ButtonDefaults.shapes(),
         colors = ButtonDefaults.buttonColors(
           containerColor = MaterialTheme.colorScheme.tertiary,
@@ -383,7 +459,10 @@ fun KochScreen(
         Spacer(Modifier.width(8.dp))
         Text(
           text = "+ $nextChar  ${MorseAlphabet.toVisual(MorseAlphabet.codeOf(nextChar))}",
-          style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
+          style = MaterialTheme.typography.titleMedium.copy(
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+          ),
         )
       }
       Spacer(Modifier.height(10.dp))
@@ -396,10 +475,10 @@ fun KochScreen(
       else -> 5
     }
     val tileHeight = when {
-      unlocked.size <= 2 -> 132.dp
-      unlocked.size <= 4 -> 108.dp
-      unlocked.size <= 9 -> 78.dp
-      else -> 60.dp
+      unlocked.size <= 2 -> 136.dp
+      unlocked.size <= 4 -> 110.dp
+      unlocked.size <= 9 -> 80.dp
+      else -> 62.dp
     }
 
     LazyVerticalGrid(
@@ -416,7 +495,7 @@ fun KochScreen(
           isNewest = isNewest,
           showHint = prefs.showHints && unlocked.size <= 16,
           height = tileHeight,
-          fontSize = if (unlocked.size <= 2) 48 else if (unlocked.size <= 4) 38 else if (unlocked.size <= 9) 28 else 22,
+          fontSize = if (unlocked.size <= 2) 50 else if (unlocked.size <= 4) 38 else if (unlocked.size <= 9) 28 else 22,
           onClick = {
             val hit = viewModel.submitAnswer(ch)
             if (prefs.hapticsEnabled && hit != null) {
@@ -453,15 +532,15 @@ private fun ExpressiveKochKey(
     label = "kochKeyScale",
   )
   val corner by animateDpAsState(
-    targetValue = if (pressed) 48.dp else 26.dp,
+    targetValue = if (pressed) 48.dp else 28.dp,
     animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
     label = "kochKeyCorner",
   )
   val bg by animateColorAsState(
     targetValue = when {
       pressed -> MaterialTheme.colorScheme.primary
-      isNewest -> MaterialTheme.colorScheme.secondaryContainer
-      else -> MaterialTheme.colorScheme.surfaceContainerHigh
+      isNewest -> MaterialTheme.colorScheme.tertiaryContainer
+      else -> MaterialTheme.colorScheme.primaryContainer
     },
     animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
     label = "kochKeyBg",
@@ -469,8 +548,8 @@ private fun ExpressiveKochKey(
   val fg by animateColorAsState(
     targetValue = when {
       pressed -> MaterialTheme.colorScheme.onPrimary
-      isNewest -> MaterialTheme.colorScheme.onSecondaryContainer
-      else -> MaterialTheme.colorScheme.onSurface
+      isNewest -> MaterialTheme.colorScheme.onTertiaryContainer
+      else -> MaterialTheme.colorScheme.onPrimaryContainer
     },
     animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
     label = "kochKeyFg",
@@ -491,8 +570,8 @@ private fun ExpressiveKochKey(
       ),
     shape = shape,
     color = bg,
-    tonalElevation = if (isNewest && !pressed) 3.dp else 1.dp,
-    shadowElevation = if (pressed) 0.dp else 3.dp,
+    tonalElevation = if (pressed) 0.dp else 2.dp,
+    shadowElevation = if (pressed) 0.dp else 4.dp,
   ) {
     Column(
       modifier = Modifier.fillMaxSize(),
@@ -502,7 +581,7 @@ private fun ExpressiveKochKey(
       Text(
         text = char.toString(),
         fontSize = fontSize.sp,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Black,
         color = fg,
       )
       if (showHint) {
@@ -512,7 +591,7 @@ private fun ExpressiveKochKey(
             fontFamily = FontFamily.Monospace,
             letterSpacing = 2.sp,
           ),
-          color = fg.copy(alpha = 0.72f),
+          color = fg.copy(alpha = 0.78f),
         )
       }
     }

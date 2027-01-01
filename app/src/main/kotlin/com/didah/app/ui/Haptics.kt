@@ -18,8 +18,10 @@ object Haptics {
   private fun pulse(context: Context, durationMs: Long, amplitude: Int) {
     val v = vibrator(context) ?: return
     if (!v.hasVibrator()) return
-    runCatching {
+    try {
       v.vibrate(VibrationEffect.createOneShot(durationMs, amplitude.coerceIn(1, 255)))
+    } catch (_: Throwable) {
+      // Ignore if device blocks vibration
     }
   }
 

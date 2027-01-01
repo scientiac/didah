@@ -4,7 +4,6 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,13 +12,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
  * Pure PCM CW sine-wave engine with 5 ms raised-cosine envelope (click-free).
- * Supports both scheduled Farnsworth pattern playback and low-latency live keying.
+ * Thread-safe: each playback session owns its own AudioTrack release, eliminating
+ * native AudioTrack IllegalStateException crashes on rapid taps.
  */
 class MorseAudioEngine {
   companion object {
@@ -39,7 +40,8 @@ class MorseAudioEngine {
   private val liveThreadRunning = AtomicBoolean(false)
   private var liveThread: Thread? = null
 
-  @Volatile
+  private val playbackGeneration = AtomicLong(0L)
+  private val trackLock = Any()
   private var activePlaybackTrack: AudioTrack? = null
 
   fun updateToneHz(hz: Int) {
@@ -98,74 +100,42 @@ class MorseAudioEngine {
     return ShortArray(samples)
   }
 
-  /** Plays a Morse string using ARRL Farnsworth timing. Safe to cancel. */
+  /** Plays a Morse string using ARRL Farnsworth timing. Safe to cancel or interrupt rapidly. */
   suspend fun playText(
     text: String,
     charWpm: Int,
     spaceWpm: Int,
     toneHz: Int,
     onCharIndex: ((Int) -> Unit)? = null,
-  ) = withContext(Dispatchers.IO) {
-    stopPlayback()
+  ) {
     val clean = text.uppercase()
-    if (clean.isBlank()) return@withContext
-
-    val t = MorseAlphabet.timing(charWpm, spaceWpm)
-    val freq = toneHz.coerceIn(300, 1200).toDouble()
-    val ditPcm = renderTone(t.ditMs, freq)
-    val dahPcm = renderTone(t.dahMs, freq)
-    val elemGap = renderSilence(t.elementGapMs)
-    val charGap = renderSilence((t.charGapMs - t.elementGapMs).coerceAtLeast(1.0))
-    val wordGap = renderSilence((t.wordGapMs - t.charGapMs).coerceAtLeast(1.0))
-
-    val track = createTrack(ditPcm.size * 4)
-    activePlaybackTrack = track
-    _isPlaying.value = true
-
-    try {
-      track.play()
-      val ctx = currentCoroutineContext()
+    if (clean.isBlank()) return
+    val codeGroups = buildList {
       clean.forEachIndexed { idx, ch ->
-        ctx.ensureActive()
         if (ch == ' ') {
-          _isToneActive.value = false
-          writeAll(track, wordGap)
-          return@forEachIndexed
-        }
-        val code = MorseAlphabet.codeOf(ch)
-        if (code.isEmpty()) return@forEachIndexed
-        onCharIndex?.invoke(idx)
-        code.forEachIndexed { symIdx, sym ->
-          ctx.ensureActive()
-          _isToneActive.value = true
-          writeAll(track, if (sym == '.') ditPcm else dahPcm)
-          _isToneActive.value = false
-          if (symIdx < code.lastIndex) {
-            writeAll(track, elemGap)
-          }
-        }
-        if (idx < clean.lastIndex && clean[idx + 1] != ' ') {
-          writeAll(track, charGap)
+          add(idx to null)
+        } else {
+          val code = MorseAlphabet.codeOf(ch)
+          if (code.isNotEmpty()) add(idx to code)
         }
       }
-      // Tail silence so final ramp drains cleanly
-      writeAll(track, renderSilence(25.0))
-      track.stop()
-    } finally {
-      _isToneActive.value = false
-      _isPlaying.value = false
-      if (activePlaybackTrack === track) activePlaybackTrack = null
-      runCatching { track.release() }
     }
-  }
+    if (codeGroups.isEmpty()) return
 
-  private fun writeAll(track: AudioTrack, data: ShortArray) {
-    var offset = 0
-    while (offset < data.size) {
-      val written = track.write(data, offset, data.size - offset)
-      if (written <= 0) break
-      offset += written
-    }
+    val t = MorseAlphabet.timing(charWpm, spaceWpm)
+    val elemGapMs = t.elementGapMs
+    val charGapMs = (t.charGapMs - t.elementGapMs).coerceAtLeast(1.0)
+    val wordGapMs = (t.wordGapMs - t.charGapMs).coerceAtLeast(1.0)
+
+    playSequence(
+      charWpm = charWpm,
+      toneHz = toneHz,
+      steps = codeGroups,
+      elemGapMs = elemGapMs,
+      charGapMs = charGapMs,
+      wordGapMs = wordGapMs,
+      onStepIndex = onCharIndex,
+    )
   }
 
   /** Plays a raw Morse pattern (`.` / `-`, space-separated for inter-char gap). Used for prosigns. */
@@ -174,47 +144,120 @@ class MorseAudioEngine {
     charWpm: Int,
     spaceWpm: Int,
     toneHz: Int,
-  ) = withContext(Dispatchers.IO) {
-    stopPlayback()
+  ) {
     val groups = code.trim().split(' ').filter { it.isNotEmpty() }
-    if (groups.isEmpty()) return@withContext
+    if (groups.isEmpty()) return
 
     val t = MorseAlphabet.timing(charWpm, spaceWpm)
-    val freq = toneHz.coerceIn(300, 1200).toDouble()
-    val ditPcm = renderTone(t.ditMs, freq)
-    val dahPcm = renderTone(t.dahMs, freq)
-    val elemGap = renderSilence(t.elementGapMs)
-    val charGap = renderSilence((t.charGapMs - t.elementGapMs).coerceAtLeast(1.0))
+    playSequence(
+      charWpm = charWpm,
+      toneHz = toneHz,
+      steps = groups.mapIndexed { idx, g -> idx to g },
+      elemGapMs = t.elementGapMs,
+      charGapMs = (t.charGapMs - t.elementGapMs).coerceAtLeast(1.0),
+      wordGapMs = t.wordGapMs,
+      onStepIndex = null,
+    )
+  }
 
-    val track = createTrack(ditPcm.size * 4)
-    activePlaybackTrack = track
+  private suspend fun playSequence(
+    charWpm: Int,
+    toneHz: Int,
+    steps: List<Pair<Int, String?>>,
+    elemGapMs: Double,
+    charGapMs: Double,
+    wordGapMs: Double,
+    onStepIndex: ((Int) -> Unit)?,
+  ) = withContext(Dispatchers.IO) {
+    val myGen = playbackGeneration.incrementAndGet()
+    pauseAndFlushActiveTrack()
+
+    val ditMs = MorseAlphabet.ditMs(charWpm)
+    val freq = toneHz.coerceIn(300, 1200).toDouble()
+    val ditPcm = renderTone(ditMs, freq)
+    val dahPcm = renderTone(ditMs * 3.0, freq)
+    val elemGap = renderSilence(elemGapMs)
+    val charGap = renderSilence(charGapMs)
+    val wordGap = renderSilence(wordGapMs)
+
+    val track = try {
+      createTrack(ditPcm.size * 4)
+    } catch (_: Throwable) {
+      return@withContext
+    }
+
+    synchronized(trackLock) {
+      if (playbackGeneration.get() != myGen) {
+        try { track.release() } catch (_: Throwable) {}
+        return@withContext
+      }
+      activePlaybackTrack = track
+    }
     _isPlaying.value = true
 
     try {
       track.play()
       val ctx = currentCoroutineContext()
-      groups.forEachIndexed { gIdx, group ->
-        group.forEachIndexed { symIdx, sym ->
+      steps.forEachIndexed { sIdx, (origIdx, code) ->
+        if (playbackGeneration.get() != myGen) return@withContext
+        ctx.ensureActive()
+        if (code == null) {
+          _isToneActive.value = false
+          if (!writeSafe(track, wordGap, myGen)) return@withContext
+          return@forEachIndexed
+        }
+        onStepIndex?.invoke(origIdx)
+        code.forEachIndexed { symIdx, sym ->
+          if (playbackGeneration.get() != myGen) return@withContext
           ctx.ensureActive()
           _isToneActive.value = true
-          writeAll(track, if (sym == '.') ditPcm else dahPcm)
+          if (!writeSafe(track, if (sym == '.') ditPcm else dahPcm, myGen)) return@withContext
           _isToneActive.value = false
-          if (symIdx < group.lastIndex) {
-            writeAll(track, elemGap)
+          if (symIdx < code.lastIndex) {
+            if (!writeSafe(track, elemGap, myGen)) return@withContext
           }
         }
-        if (gIdx < groups.lastIndex) {
-          writeAll(track, charGap)
+        val nextIsWord = steps.getOrNull(sIdx + 1)?.second == null
+        if (sIdx < steps.lastIndex && !nextIsWord) {
+          if (!writeSafe(track, charGap, myGen)) return@withContext
         }
       }
-      writeAll(track, renderSilence(25.0))
-      track.stop()
+      if (playbackGeneration.get() == myGen) {
+        writeSafe(track, renderSilence(25.0), myGen)
+        try { track.stop() } catch (_: Throwable) {}
+      }
+    } catch (_: IllegalStateException) {
+      // Track was interrupted cleanly by a newer playback call
     } finally {
-      _isToneActive.value = false
-      _isPlaying.value = false
-      if (activePlaybackTrack === track) activePlaybackTrack = null
-      runCatching { track.release() }
+      synchronized(trackLock) {
+        if (activePlaybackTrack === track) {
+          activePlaybackTrack = null
+        }
+        try { track.release() } catch (_: Throwable) {}
+      }
+      if (playbackGeneration.get() == myGen) {
+        _isPlaying.value = false
+        if (!liveKeyDown.get()) {
+          _isToneActive.value = false
+        }
+      }
     }
+  }
+
+  private fun writeSafe(track: AudioTrack, data: ShortArray, myGen: Long): Boolean {
+    var offset = 0
+    while (offset < data.size) {
+      if (playbackGeneration.get() != myGen) return false
+      val chunk = (data.size - offset).coerceAtMost(1024)
+      val written = try {
+        track.write(data, offset, chunk)
+      } catch (_: IllegalStateException) {
+        return false
+      }
+      if (written <= 0) return false
+      offset += written
+    }
+    return true
   }
 
   /** Plays a short confirmation or miss feedback chirp. */
@@ -222,26 +265,46 @@ class MorseAudioEngine {
     val freq = if (correct) (baseHz + 180).toDouble() else 260.0
     val duration = if (correct) 55.0 else 110.0
     val pcm = renderTone(duration, freq)
-    val track = createTrack(pcm.size * 2)
+    val track = try {
+      createTrack(pcm.size * 2)
+    } catch (_: Throwable) {
+      return@withContext
+    }
     try {
       track.play()
-      writeAll(track, pcm)
-      writeAll(track, renderSilence(15.0))
+      var offset = 0
+      while (offset < pcm.size) {
+        val written = track.write(pcm, offset, pcm.size - offset)
+        if (written <= 0) break
+        offset += written
+      }
+      val tail = renderSilence(15.0)
+      track.write(tail, 0, tail.size)
       track.stop()
+    } catch (_: Throwable) {
+      // Ignore interrupted feedback cue
     } finally {
-      runCatching { track.release() }
+      try { track.release() } catch (_: Throwable) {}
+    }
+  }
+
+  /** Signals active playback to stop without releasing its track from another thread. */
+  private fun pauseAndFlushActiveTrack() {
+    synchronized(trackLock) {
+      activePlaybackTrack?.let {
+        try {
+          it.pause()
+          it.flush()
+        } catch (_: Throwable) {
+          // Track may already be stopping/stopped
+        }
+      }
     }
   }
 
   fun stopPlayback() {
-    activePlaybackTrack?.let {
-      runCatching {
-        it.pause()
-        it.flush()
-        it.release()
-      }
-    }
-    activePlaybackTrack = null
+    playbackGeneration.incrementAndGet()
+    pauseAndFlushActiveTrack()
     _isPlaying.value = false
     if (!liveKeyDown.get()) {
       _isToneActive.value = false
@@ -254,7 +317,12 @@ class MorseAudioEngine {
     liveThread = Thread({
       val chunkFrames = 256
       val buffer = ShortArray(chunkFrames)
-      val track = createTrack(chunkFrames * 4)
+      val track = try {
+        createTrack(chunkFrames * 4)
+      } catch (_: Throwable) {
+        liveThreadRunning.set(false)
+        return@Thread
+      }
       var phase = 0.0
       var env = 0.0
       val envStep = 1.0 / ((SAMPLE_RATE * RAMP_MS) / 1000.0).coerceAtLeast(1.0)
@@ -287,7 +355,7 @@ class MorseAudioEngine {
       } catch (_: Throwable) {
         // Ignore teardown interrupts
       } finally {
-        runCatching { track.release() }
+        try { track.release() } catch (_: Throwable) {}
       }
     }, "DiDah-CW-Oscillator").apply {
       isDaemon = true

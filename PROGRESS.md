@@ -35,6 +35,8 @@ Handoff log so progress and context survive across sessions and model switches.
 - [x] Made Tune timer & streak numbers larger and expressive (`displayMedium` / `Black` tabular numerals)
 - [x] Added `Chars per prompt` subtitle under `GROUP` in Tune
 - [x] Replaced weak `LocalHapticFeedback` with direct `Vibrator` / `VibrationEffect` helper (`Haptics.kt` + `VIBRATE` permission)
+- [x] Fixed `AudioTrack` native crash (`IllegalStateException` on rapid chip/tile taps) with generation-guarded thread-safe playback ownership in `MorseAudioEngine.kt`
+- [x] Polished `KochScreen` accuracy card, bold wavy progress ring/bar strokes, taller quick-hear chips, and vibrant bottom expressive answer keys
 
 ## Next Steps / Verification
 - [ ] Add GitHub Actions signing secrets and push `main` + `v1` tag to trigger first release
