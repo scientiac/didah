@@ -71,11 +71,6 @@ fun TuneScreen(
       color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
       Column(modifier = Modifier.padding(20.dp)) {
-        CardHeader(
-          title = "Daily Practice",
-          description = "Active Koch drill time and daily goal streak",
-        )
-        Spacer(Modifier.height(12.dp))
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -153,10 +148,7 @@ fun TuneScreen(
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        CardHeader(
-          title = "Speed, Audio & Koch",
-          description = "Tune character speed, Farnsworth spacing, tone pitch, unlocked level, and daily target",
-        )
+        CardHeader(title = "Speed, Audio & Koch")
         SliderRow(
           label = "Character Speed",
           description = "How fast each dit and dah is sent",
@@ -213,10 +205,7 @@ fun TuneScreen(
           .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        CardHeader(
-          title = "Prompt Groups",
-          description = "Number of characters sent back-to-back in each Koch drill prompt",
-        )
+        CardHeader(title = "Prompt Groups")
         val options = listOf(1, 3, 5)
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
           options.forEachIndexed { idx, count ->
@@ -241,10 +230,7 @@ fun TuneScreen(
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        CardHeader(
-          title = "Feedback & Display",
-          description = "Control vibration, dot-dash visual hints, and app color theming",
-        )
+        CardHeader(title = "Feedback & Display")
         Spacer(Modifier.height(2.dp))
         ToggleRow(
           label = "Haptics",
@@ -287,22 +273,12 @@ fun TuneScreen(
 }
 
 @Composable
-private fun CardHeader(
-  title: String,
-  description: String,
-) {
-  Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    Text(
-      text = title,
-      style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-      color = MaterialTheme.colorScheme.onSurface,
-    )
-    Text(
-      text = description,
-      style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-  }
+private fun CardHeader(title: String) {
+  Text(
+    text = title,
+    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+    color = MaterialTheme.colorScheme.onSurface,
+  )
 }
 
 @Composable

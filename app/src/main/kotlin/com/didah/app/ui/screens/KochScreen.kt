@@ -22,11 +22,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -297,7 +295,7 @@ fun KochScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
               ) {
                 Text(
-                  text = "/ ${prefs.goalMinutes}m",
+                  text = "${prefs.goalMinutes}m goal",
                   style = MaterialTheme.typography.labelLarge.copy(
                     fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum",
@@ -491,45 +489,6 @@ fun KochScreen(
                     )
                   }
                 }
-              }
-            }
-          }
-        }
-
-        // Unlocked Koch quick-hear chip strip
-        LazyRow(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-          contentPadding = PaddingValues(horizontal = 2.dp),
-        ) {
-          items(unlocked, key = { it }) { ch ->
-            val isNewest = ch == unlocked.last()
-            Surface(
-              shape = RoundedCornerShape(14.dp),
-              color = if (isNewest) {
-                MaterialTheme.colorScheme.tertiaryContainer
-              } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-              },
-              onClick = {
-                if (prefs.hapticsEnabled) Haptics.click(context)
-                viewModel.previewChar(ch)
-              },
-              modifier = Modifier.height(38.dp),
-            ) {
-              Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.padding(horizontal = 13.dp),
-              ) {
-                Text(
-                  text = ch.toString(),
-                  style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                  color = if (isNewest) {
-                    MaterialTheme.colorScheme.onTertiaryContainer
-                  } else {
-                    MaterialTheme.colorScheme.onSurface
-                  },
-                )
               }
             }
           }
