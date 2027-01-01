@@ -183,7 +183,14 @@ fun TuneScreen(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text("GROUP", style = MaterialTheme.typography.titleMedium)
+        Column {
+          Text("GROUP", style = MaterialTheme.typography.titleMedium)
+          Text(
+            "Chars per prompt",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
         val options = listOf(1, 3, 5)
         SingleChoiceSegmentedButtonRow {
           options.forEachIndexed { idx, count ->
