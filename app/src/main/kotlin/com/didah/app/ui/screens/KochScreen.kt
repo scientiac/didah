@@ -51,8 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -62,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.didah.app.data.MorseAlphabet
 import com.didah.app.ui.DiDahViewModel
 import com.didah.app.ui.FeedbackKind
+import com.didah.app.ui.Haptics
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -73,7 +73,7 @@ fun KochScreen(
   val state by viewModel.koch.collectAsStateWithLifecycle()
   val isToneActive by viewModel.isToneActive.collectAsStateWithLifecycle()
   val isPlaying by viewModel.isPlaying.collectAsStateWithLifecycle()
-  val haptic = LocalHapticFeedback.current
+  val context = LocalContext.current
 
   DisposableEffect(Unit) {
     onDispose { viewModel.setSessionActive(false) }
@@ -326,7 +326,7 @@ fun KochScreen(
           // Expressive Play / Replay Button
           FilledTonalIconButton(
             onClick = {
-              if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              if (prefs.hapticsEnabled) Haptics.click(context)
               viewModel.startOrReplayPrompt()
             },
             modifier = Modifier
@@ -367,7 +367,7 @@ fun KochScreen(
       val nextChar = MorseAlphabet.KOCH_SEQUENCE[prefs.kochLevel]
       Button(
         onClick = {
-          if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+          if (prefs.hapticsEnabled) Haptics.heavy(context)
           viewModel.unlockNextLevel()
         },
         modifier = Modifier
@@ -420,13 +420,11 @@ fun KochScreen(
           onClick = {
             val hit = viewModel.submitAnswer(ch)
             if (prefs.hapticsEnabled && hit != null) {
-              haptic.performHapticFeedback(
-                if (hit) HapticFeedbackType.TextHandleMove else HapticFeedbackType.LongPress,
-              )
+              if (hit) Haptics.click(context) else Haptics.heavy(context)
             }
           },
           onLongClick = {
-            if (prefs.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            if (prefs.hapticsEnabled) Haptics.heavy(context)
             viewModel.previewChar(ch)
           },
         )
