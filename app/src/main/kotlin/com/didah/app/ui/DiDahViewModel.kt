@@ -66,6 +66,9 @@ class DiDahViewModel(application: Application) : AndroidViewModel(application) {
   private val _activeSoundboardChar = MutableStateFlow<Char?>(null)
   val activeSoundboardChar: StateFlow<Char?> = _activeSoundboardChar.asStateFlow()
 
+  private val _activeSignalLabel = MutableStateFlow<String?>(null)
+  val activeSignalLabel: StateFlow<String?> = _activeSignalLabel.asStateFlow()
+
   val isToneActive: StateFlow<Boolean> = audio.isToneActive
   val isPlaying: StateFlow<Boolean> = audio.isPlaying
 
@@ -233,6 +236,7 @@ class DiDahViewModel(application: Application) : AndroidViewModel(application) {
   fun previewChar(char: Char) {
     val p = prefs.value
     playJob?.cancel()
+    _activeSignalLabel.value = null
     playJob = viewModelScope.launch {
       _activeSoundboardChar.value = char
       audio.playText(
@@ -242,6 +246,22 @@ class DiDahViewModel(application: Application) : AndroidViewModel(application) {
         toneHz = p.toneHz,
       )
       _activeSoundboardChar.value = null
+    }
+  }
+
+  fun previewSignal(signal: MorseAlphabet.SignalEntry) {
+    val p = prefs.value
+    playJob?.cancel()
+    _activeSoundboardChar.value = null
+    playJob = viewModelScope.launch {
+      _activeSignalLabel.value = signal.label
+      audio.playCode(
+        code = signal.code,
+        charWpm = p.charWpm,
+        spaceWpm = if (signal.isProsign) p.charWpm else p.spaceWpm,
+        toneHz = p.toneHz,
+      )
+      _activeSignalLabel.value = null
     }
   }
 

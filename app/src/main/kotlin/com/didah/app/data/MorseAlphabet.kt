@@ -21,34 +21,61 @@ object MorseAlphabet {
     '4' to "....-", '5' to ".....", '6' to "-....", '7' to "--...",
     '8' to "---..", '9' to "----.",
     '.' to ".-.-.-", ',' to "--..--", '?' to "..--..", '/' to "-..-.",
+    '=' to "-...-", '+' to ".-.-.", '-' to "-....-", '@' to ".--.-.",
   )
 
   private val CODE_TO_CHAR: Map<String, Char> = CHAR_TO_CODE.entries.associate { (k, v) -> v to k }
 
+  /** NATO / ITU phonetic words for letters, digits, and punctuation. */
+  private val CHAR_TO_PHONETIC: Map<Char, String> = mapOf(
+    'A' to "Alfa", 'B' to "Bravo", 'C' to "Charlie", 'D' to "Delta",
+    'E' to "Echo", 'F' to "Foxtrot", 'G' to "Golf", 'H' to "Hotel",
+    'I' to "India", 'J' to "Juliett", 'K' to "Kilo", 'L' to "Lima",
+    'M' to "Mike", 'N' to "November", 'O' to "Oscar", 'P' to "Papa",
+    'Q' to "Quebec", 'R' to "Romeo", 'S' to "Sierra", 'T' to "Tango",
+    'U' to "Uniform", 'V' to "Victor", 'W' to "Whiskey", 'X' to "X-ray",
+    'Y' to "Yankee", 'Z' to "Zulu",
+    '0' to "Zero", '1' to "One", '2' to "Two", '3' to "Three",
+    '4' to "Four", '5' to "Five", '6' to "Six", '7' to "Seven",
+    '8' to "Eight", '9' to "Nine",
+    '.' to "Period", ',' to "Comma", '?' to "Question", '/' to "Slash",
+    '=' to "Equals", '+' to "Plus", '-' to "Hyphen", '@' to "At",
+  )
+
+  /** Procedure signals (prosigns sent without inter-char gap) and common CW abbreviations. */
+  data class SignalEntry(
+    val label: String,
+    val meaning: String,
+    val code: String,
+    val isProsign: Boolean,
+  )
+
+  val SIGNALS: List<SignalEntry> = listOf(
+    SignalEntry("<AR>", "End of message", ".-.-.", isProsign = true),
+    SignalEntry("<SK>", "End of contact", "...-.-", isProsign = true),
+    SignalEntry("<BT>", "Break / new paragraph", "-...-", isProsign = true),
+    SignalEntry("<KN>", "Over — named station", "-.--.", isProsign = true),
+    SignalEntry("CQ", "Calling any station", "-.-. --.-", isProsign = false),
+    SignalEntry("DE", "From (this is)", "-.. .", isProsign = false),
+    SignalEntry("73", "Best regards", "--... ...--", isProsign = false),
+    SignalEntry("5NN", "Signal report 599", "..... -. -.", isProsign = false),
+    SignalEntry("QTH", "My location is", "--.- - ....", isProsign = false),
+  )
+
   val LETTERS: List<Char> = ('A'..'Z').toList()
   val DIGITS: List<Char> = ('0'..'9').toList()
-  val PUNCTUATION: List<Char> = listOf('.', ',', '?', '/')
+  val PUNCTUATION: List<Char> = listOf('.', ',', '?', '/', '=', '+', '-', '@')
 
   fun codeOf(c: Char): String = CHAR_TO_CODE[c.uppercaseChar()].orEmpty()
+
+  fun phoneticOf(c: Char): String = CHAR_TO_PHONETIC[c.uppercaseChar()].orEmpty()
 
   fun decode(code: String): Char? = CODE_TO_CHAR[code]
 
   fun toVisual(code: String): String =
-    code.map { if (it == '.') '·' else '–' }.joinToString(" ")
-
-  /** Classic sound-first rhythm mnemonic: "di-dah" for A, "dah-di-dah" for K. */
-  fun toRhythm(c: Char): String {
-    val code = codeOf(c)
-    if (code.isEmpty()) return ""
-    return code.mapIndexed { index, symbol ->
-      val isLast = index == code.lastIndex
-      when {
-        symbol == '-' -> "dah"
-        isLast -> "dit"
-        else -> "di"
-      }
-    }.joinToString("-")
-  }
+    code.trim().split(' ').filter { it.isNotEmpty() }.joinToString("  ") { group ->
+      group.map { if (it == '.') '·' else '–' }.joinToString(" ")
+    }
 
   /** Standard PARIS dit duration in ms at character speed. */
   fun ditMs(charWpm: Int): Double = 1200.0 / charWpm.coerceAtLeast(5)
@@ -79,8 +106,6 @@ object MorseAlphabet {
         wordGapMs = u * 7.0,
       )
     }
-    // ARRL standard Farnsworth formula:
-    // ta = (60*c - 37.2*s) / (c*s) seconds across 19 standard spacing units (3*char + 7*word)
     val taSec = (60.0 * c - 37.2 * s) / (c * s)
     val tcMs = (taSec * 1000.0) / 19.0
     return Timing(

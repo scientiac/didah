@@ -168,6 +168,55 @@ class MorseAudioEngine {
     }
   }
 
+  /** Plays a raw Morse pattern (`.` / `-`, space-separated for inter-char gap). Used for prosigns. */
+  suspend fun playCode(
+    code: String,
+    charWpm: Int,
+    spaceWpm: Int,
+    toneHz: Int,
+  ) = withContext(Dispatchers.IO) {
+    stopPlayback()
+    val groups = code.trim().split(' ').filter { it.isNotEmpty() }
+    if (groups.isEmpty()) return@withContext
+
+    val t = MorseAlphabet.timing(charWpm, spaceWpm)
+    val freq = toneHz.coerceIn(300, 1200).toDouble()
+    val ditPcm = renderTone(t.ditMs, freq)
+    val dahPcm = renderTone(t.dahMs, freq)
+    val elemGap = renderSilence(t.elementGapMs)
+    val charGap = renderSilence((t.charGapMs - t.elementGapMs).coerceAtLeast(1.0))
+
+    val track = createTrack(ditPcm.size * 4)
+    activePlaybackTrack = track
+    _isPlaying.value = true
+
+    try {
+      track.play()
+      val ctx = currentCoroutineContext()
+      groups.forEachIndexed { gIdx, group ->
+        group.forEachIndexed { symIdx, sym ->
+          ctx.ensureActive()
+          _isToneActive.value = true
+          writeAll(track, if (sym == '.') ditPcm else dahPcm)
+          _isToneActive.value = false
+          if (symIdx < group.lastIndex) {
+            writeAll(track, elemGap)
+          }
+        }
+        if (gIdx < groups.lastIndex) {
+          writeAll(track, charGap)
+        }
+      }
+      writeAll(track, renderSilence(25.0))
+      track.stop()
+    } finally {
+      _isToneActive.value = false
+      _isPlaying.value = false
+      if (activePlaybackTrack === track) activePlaybackTrack = null
+      runCatching { track.release() }
+    }
+  }
+
   /** Plays a short confirmation or miss feedback chirp. */
   suspend fun playCue(correct: Boolean, baseHz: Int) = withContext(Dispatchers.IO) {
     val freq = if (correct) (baseHz + 180).toDouble() else 260.0
