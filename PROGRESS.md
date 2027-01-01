@@ -29,6 +29,11 @@ Handoff log so progress and context survive across sessions and model switches.
 - [x] Fixed `TuneScreen` top timer card contrast (`surfaceContainerHigh` + crisp accent streak pill & wavy bar)
 - [x] Redesigned adaptive launcher icon to thinner, smaller, centered waveform-style `· –` mark
 - [x] Verified R8-minified ABI-split release build (`1.3 MB` per ABI) and added GitHub Actions release workflow
+- [x] Distinguished `DI` (`primaryContainer`) and `DAH` (`tertiaryContainer`) paddle colors (both active, brass `#F7BD48` on press)
+- [x] Added NATO phonetic words (`Alfa`, `Bravo`, `Charlie`...) and expanded punctuation (`. , ? / = + - @`) + `CW` procedure signals/abbreviations (`<AR>`, `<SK>`, `<BT>`, `<KN>`, `CQ`, `DE`, `73`, `5NN`, `QTH`) with gapless prosign playback
+- [x] Bumped version to `1.0.1`
+- [x] Added `Chars per prompt` subtitle under `GROUP` in Tune
+- [x] Replaced weak `LocalHapticFeedback` with direct `Vibrator` / `VibrationEffect` helper (`Haptics.kt` + `VIBRATE` permission)
 
 ## Next Steps / Verification
 - [ ] Add GitHub Actions signing secrets and push `main` + `v1` tag to trigger first release
