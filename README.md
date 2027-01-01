@@ -8,6 +8,17 @@
 
 Di-Dah teaches Morse code by sound using the Koch method, ARRL Farnsworth timing, real-time CW audio synthesis, and a built-in Brass Pounder keyer.
 
+<p align="center">
+  <img src="images/1.png" width="24%">
+  <img src="images/2.png" width="24%">
+  <img src="images/3.png" width="24%">
+</p>
+<p align="center">
+  <img src="images/4.png" width="24%">
+  <img src="images/5.png" width="24%">
+  <img src="images/6.png" width="24%">
+</p>
+
 ---
 
 ## Features
